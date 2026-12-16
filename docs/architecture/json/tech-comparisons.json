@@ -1,0 +1,717 @@
+{
+  "metadata": {
+    "document_id": "tech-comparisons",
+    "companion_markdown": "docs/architecture/02-research-and-tech-comparison.md",
+    "generated_date": "2026-12-15",
+    "schema_version": "2.0.0",
+    "prose_language": "tr",
+    "verification_audit_applied": "05-verification-audit (GREEN with 5 factual corrections, 1 UNVERIFIABLE exclusion, 3 aggravated repo bugs, 11 binding resolutions) + v2.0 locked architecture contract",
+    "canonical_contract": {
+      "product_positioning": "Academic & Evidence-Based Research Intelligence Operating System",
+      "engine_repo": "research-intel",
+      "legacy_lts_repo": "tubitak-2209a-kit (v0.1.1 / v0.1-tubitak-2026 LTS)",
+      "package_path": "src/research_intel/",
+      "cli_name": "ri",
+      "requires_python": ">=3.11",
+      "extra_parse_python_constraint": "<3.14 scoped ONLY to --extra parse (docling[onnxruntime]) until 3.14 wheels verify",
+      "core_license": "MIT",
+      "locales_supported": ["tr", "en"],
+      "skill_count_mvp": {
+        "core": 9,
+        "pack_tubitak_2209a": 3,
+        "total": 12
+      }
+    }
+  },
+  "verifier_corrections_applied": [
+    {
+      "id": "EXT-03",
+      "correction_tr": "Unpaywall ücretsiz 6 aylık database snapshots emekliye ayrıldı; toplu döküm için OpenAlex aylık anlık görüntüleri veya ücretli Unpaywall Data Feed kullanılır.",
+      "status": "CORRECTED"
+    },
+    {
+      "id": "EXT-05",
+      "correction_tr": "MinerU saf OSI Apache-2.0 değildir; MinerU Open Source License (>100M MAU veya >$20M/ay gelir üstü ticari lisans, çevrimiçi zorunlu atıf, otomatik fesih) nedeniyle MIT çekirdekten kalıcı dışlandı.",
+      "status": "CORRECTED"
+    },
+    {
+      "id": "EXT-06",
+      "correction_tr": "Crossref GitLab retraction-watch-data deposunda bağımsız makine-okunur CC BY 4.0 LICENSE dosyası yoktur; Crossref ve Retraction Watch/CSI atfıyla açık kamusal veri seti olarak belgelenir.",
+      "status": "CORRECTED"
+    },
+    {
+      "id": "AGY-07",
+      "correction_tr": "Antigravity skills.json wildcard/regex doküman çelişkisi nedeniyle manifestlerde yalnız tam klasör adı kullanılır (düz 1-düzey .agents/skills/ tercih edilir).",
+      "status": "CORRECTED"
+    },
+    {
+      "id": "AGY-08",
+      "correction_tr": "Antigravity Python SDK ileri özellikleri (Gemma 4/LiteRT/10 hook/OpenTelemetry) yerel references/sdk.md yerine çevrimiçi https://antigravity.google/docs/llms.txt kaynağına atfedilir.",
+      "status": "CORRECTED"
+    },
+    {
+      "id": "EXT-22",
+      "correction_tr": "MAF resmî Go SDK desteği ve OpenAI'ın yerel Evals yerine Promptfoo önerdiği alt-iddiaları UNVERIFIABLE işaretlenerek mimari dayanaklardan çıkarıldı.",
+      "status": "UNVERIFIABLE"
+    }
+  ],
+  "agent_platforms": [
+    {
+      "id": "google_antigravity",
+      "name": "Google Antigravity",
+      "instructions": "AGENTS.md, GEMINI.md, .agents/rules/*.md (1-düzey; 24.000 bayt/dosya; 20.000 token bütçe)",
+      "skill_discovery": "~/.agents/skills/ (global varsayılan) & .agents/skills/<name>/SKILL.md (1-düzey düz tarama; 24.000 bayt ön-yükleme; skills.json yalnız tam klasör adı [CORRECTED: AGY-07])",
+      "subagents": ".agents/agents/<name>.md (Faz 2 opsiyonel rol derleyici hedefi) + run_workflow + /swarm",
+      "hooks": ".agents/hooks.json (6 olay, sync command, katı camelCase protojson; workspace fail-open, org fail-closed)",
+      "mcp": ".agents/mcp_config.json (Faz 3 koşullu; stdio, Streamable HTTP; legacy SSE yok; plugin env genişletmez; lazy loading; MCP Apps ui://)",
+      "plugins": "Agent Plugins v1.0/1.1 (Faz 2; kök plugin.json) veya .antigravity-plugin/plugin.json",
+      "windows_sandbox": "AppContainer (Win 11 24H2 + Ağu 2026+)",
+      "sdk_note_tr": "google-antigravity Python SDK (ileri Gemma 4/LiteRT/10 hook/OTel özellikleri çevrimiçi llms.txt kaynaklı [CORRECTED: AGY-08]).",
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_agy_custom_local", "ref_agy_hooks_local", "ref_agy_discovery", "ref_agy_skills", "ref_agy_subagents", "ref_agy_mcp", "ref_agy_sandbox", "ref_agy_llms"]
+    },
+    {
+      "id": "claude_code",
+      "name": "Claude Code",
+      "instructions": "CLAUDE.md ('@AGENTS.md' ince köprü), .claude/CLAUDE.md, CLAUDE.local.md; v2.1.277+ üst dizinde CLAUDE*.md yoksa AGENTS.md yedeği (--add-dir yüklemez); .claude/rules/**/*.md (recursive)",
+      "skill_discovery": "~/.claude/skills/ (global fiziksel ayna) & .claude/skills/<name>/SKILL.md (.agents/ KESİNLİKLE OKUNMAZ)",
+      "subagents": ".claude/agents/**/*.md (Faz 2 opsiyonel rol derleyici hedefi; camelCase YAML MD) + deneysel Agent Teams",
+      "hooks": ".claude/settings.json (~35 olay, 6 işleyici türü + async, Bash|PowerShell)",
+      "mcp": ".mcp.json (Faz 3 koşullu; url için type zorunlu; MCP Tool Search lazy; v2 runtime / MCP 2026-07-28)",
+      "plugins": ".claude-plugin/plugin.json (Faz 2 ikili paketleme; Agent Plugins v1.0 desteklemez)",
+      "windows_sandbox": "Symlink yerine '@AGENTS.md' zorunlu; Git Bash yoksa PowerShell; shell: bash zorlanmamalı",
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_claude_memory", "ref_claude_skills", "ref_claude_subagents", "ref_claude_hooks", "ref_claude_mcp", "ref_claude_plugins", "ref_claude_agent_teams"]
+    },
+    {
+      "id": "openai_codex",
+      "name": "OpenAI Codex",
+      "instructions": "Kökten CWD'ye dizin başına en çok 1 dosya: AGENTS.override.md -> AGENTS.md (32 KiB bütçe)",
+      "skill_discovery": "~/.agents/skills/ (global varsayılan) & .agents/skills/<name>/SKILL.md (v0.176.0+ varsayılan olarak description gizler, yalnız name+yol gider; %2 bağlam bütçesi)",
+      "subagents": ".codex/agents/*.toml (Faz 2 opsiyonel rol derleyici hedefi; name, description, developer_instructions; üst oturumun sandbox_mode/approval_policy/mcp_servers ayarlarını ezemez)",
+      "hooks": ".codex/hooks.json / config.toml (14 olay, command+mcp_tool, hash bazlı kullanıcı onayı)",
+      "mcp": "Güvenilen proje .codex/config.toml (Faz 3 koşullu; [mcp_servers.*]; codex mcp-server kaldırıldı; mcp_lazy_stdio_startup)",
+      "plugins": "Agent Plugins v1.0 (Faz 2; kök plugin.json + extensions.com.openai) veya .codex-plugin/plugin.json",
+      "windows_sandbox": "MXC (Win 11 24H2 26100.9278+ / 25H2 26200.9278+, features.prefer_mxc=true) + elevated/unelevated",
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_codex_agents_md", "ref_codex_skills", "ref_codex_subagents", "ref_codex_hooks", "ref_codex_mcp", "ref_codex_win_sandbox", "ref_codex_plugins"]
+    }
+  ],
+  "open_standards": [
+    {
+      "id": "agent_skills",
+      "name": "Agent Skills Open Specification",
+      "status_2026": "3 platformda ortak iş akışı katmanı; 12 odaklı skill (9 çekirdek + 3 Pack #1) + references/*.md; kanonik 5 güvenli frontmatter alanı (name, description, license, compatibility, metadata); allowed-tools ve Claude uzantıları yasak.",
+      "verdict": "ADOPT_CANONICAL_PHASE_1",
+      "adr_ids": ["ADR-004", "ADR-005"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_std_agentskills"]
+    },
+    {
+      "id": "mcp_2026_07_28",
+      "name": "Model Context Protocol (MCP 2026-07-28)",
+      "status_2026": "Durumsuz çekirdek (_meta.io.modelcontextprotocol/protocolVersion), zorunlu server/discover, Roots/Sampling/Logging DEPRECATED, Form+URL Elicitation, MCP Apps (ui://). Yerel stdio'da protokol sandbox'ı YOK.",
+      "verdict": "DEFER_TO_CONDITIONAL_PHASE_3_THIN_WRAPPER",
+      "adr_ids": ["ADR-006"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_std_mcp_arch", "ref_std_mcp_client", "ref_std_mcp_security"]
+    },
+    {
+      "id": "agents_md",
+      "name": "AGENTS.md",
+      "status_2026": "Linux Foundation / AAIF ekosistemi, 60.000+ depo; Antigravity & Codex yerel, Claude Code v2.1.277+ yedek ('@AGENTS.md' ince köprü ile %100 güvenilir).",
+      "verdict": "ADOPT_CANONICAL_PHASE_1",
+      "adr_ids": ["ADR-004"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_std_agents_md", "ref_claude_memory"]
+    },
+    {
+      "id": "agent_plugins_v1",
+      "name": "Agent Plugins Specification v1.0.0",
+      "status_2026": "Kök plugin.json + mcp.json + skills/ + reverse-domain extensions; Antigravity ve Codex destekliyor, Claude Code .claude-plugin/plugin.json kullanıyor.",
+      "verdict": "PHASE_2_DUAL_PACKAGING",
+      "adr_ids": ["ADR-004"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_std_agent_plugins", "ref_agy_plugins", "ref_codex_plugins", "ref_claude_plugins"]
+    },
+    {
+      "id": "a2a_v1",
+      "name": "Agent2Agent Protocol (A2A v1.0.0)",
+      "status_2026": "Linux Foundation / AAIF; Agent Card (/.well-known/agent-card.json) ve uzak opak ajan delegasyonu.",
+      "verdict": "PERMANENTLY_REJECTED_YAGNI",
+      "adr_ids": ["ADR-006"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_std_a2a"]
+    }
+  ],
+  "orchestration_frameworks": [
+    {
+      "id": "two_layer_hybrid_capability_gates",
+      "name": "İki Katmanlı Hibrit + Çekirdek Yetenek Kapıları (CG1-CG5) + Pack İş Akışı",
+      "phase_1_verdict": "ADOPT",
+      "phase_3_conditional_role": "İnce MCP veya opsiyonel headless kabuk çekirdeği bozmadan eklenebilir",
+      "rationale_tr": "Çifte-orkestrasyonu ve çekirdeğin tek alan (2209-A) şablonuna kilitlenmesini önler; MAST %68 hatasını fail-closed keser; 3 hostta %100 taşınabilirlik sağlar.",
+      "adr_ids": ["ADR-001", "ADR-003", "ADR-009"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_orch_anthropic_effective", "ref_orch_anthropic_multi", "ref_orch_mast", "ref_orch_chroma_rot"]
+    },
+    {
+      "id": "pydantic_v2_and_ai",
+      "name": "Pydantic v2 (ve koşullu Faz 3 PydanticAI)",
+      "phase_1_verdict": "ADOPT_PYDANTIC_V2_ONLY",
+      "phase_3_conditional_role": "Koşullu Faz 3 headless/batch yürütücüsü adayı (Prefect 3.0 ile)",
+      "rationale_tr": "Pydantic v2 JSON Schema Draft 2020-12 sözleşmesi için çekirdek; Faz 1-2'de LLM çağrısını host yürüttüğünden PydanticAI eklenmez.",
+      "adr_ids": ["ADR-001", "ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_data_pydantic_v2", "ref_orch_pydantic_ai"]
+    },
+    {
+      "id": "langgraph",
+      "name": "LangGraph",
+      "phase_1_verdict": "REJECT",
+      "phase_3_conditional_role": "Yalnız çok-kullanıcılı bulut servisine geçilirse yeniden değerlendir",
+      "rationale_tr": "Host içinde çifte-orkestrasyon ve yerel Capability Gates için ağır bağımlılık yaratır.",
+      "adr_ids": ["ADR-001"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_orch_langgraph"]
+    },
+    {
+      "id": "openai_agents_sdk",
+      "name": "OpenAI Agents SDK",
+      "phase_1_verdict": "ADOPT_PATTERN_REJECT_SDK",
+      "phase_3_conditional_role": "Yalnız OpenAI-özel headless akış gerekirse",
+      "rationale_tr": "Manager Pattern kavramsal olarak alınır; SDK Claude Code/Antigravity'de çifte-orkestrasyon ve sağlayıcı kilitlenmesi doğurur.",
+      "adr_ids": ["ADR-001"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_orch_openai_agents_sdk"]
+    },
+    {
+      "id": "crewai",
+      "name": "CrewAI",
+      "phase_1_verdict": "REJECT",
+      "phase_3_conditional_role": "Önerilmez",
+      "rationale_tr": "Düşük-düzey bağlam/token kontrolü zayıf; bilimsel kanıt titizliğine uygun değil.",
+      "adr_ids": ["ADR-001"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_orch_crewai"]
+    },
+    {
+      "id": "autogen_ag2_maf",
+      "name": "AutoGen / AG2 & Microsoft Agent Framework (MAF)",
+      "phase_1_verdict": "REJECT",
+      "phase_3_conditional_role": "Önerilmez",
+      "rationale_tr": "Eski AutoGen bakım modunda; MAF (Python & .NET, MCP+A2A) kurumsal/Azure ağırlıklı (Go SDK desteği UNVERIFIABLE [EXT-22]); serbest sohbet tabanlı çoklu-ajan desenleri MAST'ta yüksek hatalı.",
+      "adr_ids": ["ADR-001"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_orch_maf", "ref_orch_mast"]
+    },
+    {
+      "id": "temporal",
+      "name": "Temporal",
+      "phase_1_verdict": "REJECT",
+      "phase_3_conditional_role": "Yalnız çok-kullanıcılı dağıtık bulut servisi",
+      "rationale_tr": "Ayrı sunucu/Docker kümesi gerektirir; yerel Windows/Git-first kit için aşırı mühendislik.",
+      "adr_ids": ["ADR-001"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_orch_temporal"]
+    },
+    {
+      "id": "prefect_3",
+      "name": "Prefect 3.0",
+      "phase_1_verdict": "REJECT_PHASE_1_2",
+      "phase_3_conditional_role": "Koşullu Faz 3 headless toplu tarama/eval önbellekli akış (PydanticAI ile)",
+      "rationale_tr": "Faz 1-2'de yerel JSON/HTTP önbelleği ve CLI state yeterlidir.",
+      "adr_ids": ["ADR-001"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_orch_prefect"]
+    }
+  ],
+  "oss_research_systems": [
+    {
+      "id": "paperqa2_robin_kosmos",
+      "name": "PaperQA2 (+ Robin & Kosmos)",
+      "organization": "FutureHouse / Edison Scientific",
+      "adoptable_patterns": ["RCS bağlamsal yeniden sıralama ve özetleme", "Yapısal harici dünya modeli / kanıt defteri", "Retraction & çelişki kontrolü"],
+      "known_breakages": ["Çok-sayfalı tablo/şekil okuma hataları", "5-6 hop muhakeme seyrelmesi", "Paywall ve yüksek token maliyeti"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_oss_paperqa2", "ref_oss_kosmos", "ref_eval_lab_bench"]
+    },
+    {
+      "id": "storm_costorm",
+      "name": "STORM / Co-STORM",
+      "organization": "Stanford OVAL",
+      "adoptable_patterns": ["Perspektif-güdümlü sorgu çeşitlendirme", "Dinamik kavram haritası (concept_map)", "HITL yuvarlak masa plan onayı"],
+      "known_breakages": ["Uzun metinde atıf kayması (attribution drift)", "Yüksek token/gecikme", "Basit soruda aşırı yük"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_oss_storm", "ref_oss_costorm"]
+    },
+    {
+      "id": "openscholar",
+      "name": "OpenScholar (Nature Vol. 650, Feb 2026)",
+      "organization": "Allen Institute for AI (Ai2) & UW",
+      "adoptable_patterns": ["İteratif erişim + taslak sonrası self-feedback ikinci arama", "Parametrik bellekten 0 atıf kuralı + Kademeli Kanıt (L1/L2/L3)"],
+      "known_breakages": ["45M OSDS yerel dizüstünde barınamaz", "Paywall ve Türkçe literatür kapsam boşluğu"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_oss_openscholar"]
+    },
+    {
+      "id": "deerflow_2",
+      "name": "DeerFlow 2.0",
+      "organization": "ByteDance",
+      "adoptable_patterns": ["İlerleyici SKILL.md + references/*.md yükleme (12 odaklı skill)", "Temiz dizin izolasyonu"],
+      "known_breakages": ["Ağır web+Docker/K8s topolojisi", "Akademik DOI/retraction doğrulaması yok"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_oss_deerflow"]
+    },
+    {
+      "id": "open_deep_research",
+      "name": "Open Deep Research",
+      "organization": "LangChain",
+      "adoptable_patterns": ["Başlangıç netleştirme (clarification) kapısı", "max_concurrent_research_units üst sınırı ve sentez öncesi sıkıştırma"],
+      "known_breakages": ["Genel web odaklı; hakemli PDF/DOI kanıt zinciri yok"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_oss_open_deep_research", "ref_eval_deepresearch_bench"]
+    },
+    {
+      "id": "gpt_researcher",
+      "name": "GPT Researcher",
+      "organization": "Assaf Elovic",
+      "adoptable_patterns": ["Sınırlı Breadth x Depth arama bütçesi", "Snippet yerine tam içerik çıkarımı"],
+      "known_breakages": ["Derinlik sınırı gevşerse gürültü/maliyet patlar", "SEO/düşük kalite web kaynak riski"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_oss_gpt_researcher"]
+    },
+    {
+      "id": "ai_scientist_v2",
+      "name": "The AI Scientist & AI Scientist-v2",
+      "organization": "Sakana AI, UBC, Oxford, Vector Institute",
+      "adoptable_patterns": ["Başarısız dalları erken budama", "VLM/görsel çıktı son denetimi (pdf_check)", "Tam otonomi yerine insan-danışman onay kapısı"],
+      "known_breakages": ["Şablon kalkınca düşük güvenilirlik (ICLR workshop 1/3)", "Yüksek insan doğrulama darboğazı", "Sandbox'sız kod yürütme riski"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_oss_ai_scientist_v1", "ref_oss_ai_scientist_v2"]
+    },
+    {
+      "id": "sciagents",
+      "name": "SciAgents",
+      "organization": "MIT (Buehler Lab)",
+      "adoptable_patterns": ["Hafif kavram-ilişki haritası", "Yazıcıdan bağımsız Critic/Hakem rolü (audit-and-review-research)"],
+      "known_breakages": ["Yüksek ön-maliyetli alan-özel bilgi grafı kurulumu", "Alan kırılganlığı"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_oss_sciagents"]
+    },
+    {
+      "id": "asta_astabench",
+      "name": "Ai2 Asta & AstaBench",
+      "organization": "Allen Institute for AI (Ai2)",
+      "adoptable_patterns": ["Faz 2 L3 eval koşumlarında maliyet ve araç çağrı muhasebesi", "Inspect AI uyumlu kontrollü araç fikstürleri"],
+      "known_breakages": ["Son-kullanıcı yazım kiti değil; değerlendirme altyapısı"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_eval_astabench", "ref_eval_inspect_ai"]
+    }
+  ],
+  "academic_apis_international": [
+    {
+      "id": "openalex",
+      "name": "OpenAlex",
+      "rollout_phase": "phase_1_mvp",
+      "zero_key_day_1_behavior": "Tekil DOI/ID lookup $0; ücretsiz API anahtarı eklendiğinde $1,01/gün tam keşif açılır.",
+      "auth_and_2026_policy": "24 Şub 2026 kullanım bazlı fiyatlandırma: üretimde ücretsiz/ücretli API anahtarı pratikte zorunlu (anahtarsız ~$0,10/gün ve 1. sayfa sonrası cursor kapalı). SecretStr + cache/stderr maskeleme şart (BUG-02).",
+      "rate_limits_summary": "Ücretsiz anahtar $1,01/gün; tekil lookup $0, liste/filtre $0,10/1k, arama $1,00/1k, PDF indirme $10/1k. RPS: 10/30/50.",
+      "license": "CC0 (veri seti ve aylık anlık görüntüler)",
+      "role_in_stack": "primary_discovery_citation_graph_oa_backbone",
+      "adr_ids": ["ADR-010", "ADR-012"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_openalex_dev", "ref_api_openalex_pricing", "ref_api_openalex_blog"]
+    },
+    {
+      "id": "crossref",
+      "name": "Crossref REST API",
+      "rollout_phase": "phase_1_mvp",
+      "zero_key_day_1_behavior": "Zero-Key Day-1 (Polite Pool için mailto e-postası yeterli).",
+      "auth_and_2026_policy": "Polite Pool için mailto= veya User-Agent e-postası.",
+      "rate_limits_summary": "Public: 5 rps tekil / 1 rps filtre. Polite: 10 rps tekil (eşz. 5) / 3 rps filtre.",
+      "license": "Bibliyografik olgular açık; yayıncı lisans alanları metadata içinde",
+      "role_in_stack": "primary_doi_authority_vor_and_update_to_relations",
+      "adr_ids": ["ADR-009", "ADR-010"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_crossref", "ref_api_crossref_relations"]
+    },
+    {
+      "id": "europe_pmc",
+      "name": "Europe PMC RESTful & Annotations API",
+      "rollout_phase": "phase_1_mvp",
+      "zero_key_day_1_behavior": "Zero-Key Day-1 tam açık arama ve OA JATS XML.",
+      "auth_and_2026_policy": "Ücretsiz, anahtarsız.",
+      "rate_limits_summary": "Resmî sert sayısal cap yok (temkinli ~30 req/dk); toplu FTP mevcut.",
+      "license": "OA JATS XML bireysel CC lisanslarına tabi",
+      "role_in_stack": "primary_biomedical_tier_0_jats_xml_and_zero_key_search",
+      "adr_ids": ["ADR-010", "ADR-011"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_europe_pmc"]
+    },
+    {
+      "id": "arxiv",
+      "name": "arXiv API",
+      "rollout_phase": "phase_1_mvp",
+      "zero_key_day_1_behavior": "Zero-Key Day-1 (1 istek / 3 sn).",
+      "auth_and_2026_policy": "Anahtarsız; teşekkür ibaresi zorunlu, aynalama (mirroring) yasak.",
+      "rate_limits_summary": "1 istek / 3 sn, tek bağlantı (tüm makineler toplamı).",
+      "license": "Üstveri CC0 1.0; PDF/LaTeX makale lisansına tabi",
+      "role_in_stack": "preprint_discovery_requiring_vor_resolution",
+      "adr_ids": ["ADR-009", "ADR-010"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_arxiv"]
+    },
+    {
+      "id": "retraction_watch",
+      "name": "Retraction Watch Open Dataset (Crossref GitLab)",
+      "rollout_phase": "phase_1_mvp",
+      "zero_key_day_1_behavior": "Zero-Key Day-1 günlük açık kamusal CSV -> yerel önbellek.",
+      "auth_and_2026_policy": "gitlab.com/crossref/retraction-watch-data günlük açık CSV + Crossref update-to + OpenAlex is_retracted.",
+      "rate_limits_summary": "Her iş günü güncellenir; günlük/haftalık yerel önbelleğe çekim.",
+      "license": "Açık kamusal veri seti — depoda bağımsız makine-okunur CC BY 4.0 LICENSE dosyası yok; Crossref & Retraction Watch/CSI atfı zorunlu [CORRECTED: EXT-06]",
+      "role_in_stack": "mandatory_offline_retraction_and_eoc_gate",
+      "adr_ids": ["ADR-009", "ADR-010"],
+      "verification_status": "CORRECTED",
+      "source_ids": ["ref_api_retraction_watch", "ref_api_crossref_rw_blog"]
+    },
+    {
+      "id": "semantic_scholar",
+      "name": "Semantic Scholar Academic Graph API",
+      "rollout_phase": "phase_2",
+      "zero_key_day_1_behavior": "Anahtarsız havuz 429 dalgalı -> Faz 2'de ücretsiz x-api-key ile etkinleştirilir.",
+      "auth_and_2026_policy": "Ücretsiz API anahtarı (x-api-key); 60+ gün pasif anahtar iptal edilebilir.",
+      "rate_limits_summary": "Anahtarsız ~1000 rps paylaşımlı (yoğun 429). Başlangıç anahtarı: 1 rps adanmış (1,1 sn pacing + POST /graph/v1/paper/batch).",
+      "license": "Semantic Scholar API License Agreement (yeniden dağıtım kısıtlı; yalnız yerel önbellek)",
+      "role_in_stack": "phase_2_secondary_enrichment_cs_ai_discovery",
+      "adr_ids": ["ADR-010"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_semantic_scholar"]
+    },
+    {
+      "id": "pubmed_ncbi",
+      "name": "PubMed / NCBI E-utilities",
+      "rollout_phase": "phase_2",
+      "zero_key_day_1_behavior": "Anahtarsız 3 rps; Faz 2 biyomedikal genişlemesinde eklenir.",
+      "auth_and_2026_policy": "Ücretsiz My NCBI api_key=; tool= ve email= zorunlu.",
+      "rate_limits_summary": "Anahtarsız 3 rps, anahtarla 10 rps; PMC OAI-PMH 3 rps.",
+      "license": "ABD kamu verisi / NLM koşulları; PMC tam metinleri OA lisansına tabi",
+      "role_in_stack": "phase_2_biomedical_metadata_and_mesh_authority",
+      "adr_ids": ["ADR-010"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_ncbi_eutils"]
+    },
+    {
+      "id": "unpaywall",
+      "name": "Unpaywall REST API",
+      "rollout_phase": "phase_2",
+      "zero_key_day_1_behavior": "?email= ile DOI lookup; Faz 1'de OpenAlex OA alanı yeterlidir.",
+      "auth_and_2026_policy": "?email= zorunlu. GET /v2/search 18 Eyl 2026'da emekli (410 Gone); ücretsiz 6 aylık database snapshots emekliye ayrıldı [CORRECTED: EXT-03].",
+      "rate_limits_summary": "Tekil DOI lookup (GET /v2/:doi): 100.000 çağrı/gün; toplu döküm için OpenAlex aylık anlık görüntüsü veya ücretli Data Feed.",
+      "license": "Ücretsiz REST API (ücretli Data Feed)",
+      "role_in_stack": "phase_2_fallback_oa_resolver",
+      "adr_ids": ["ADR-010"],
+      "verification_status": "CORRECTED",
+      "source_ids": ["ref_api_unpaywall", "ref_api_unpaywall_snapshot"]
+    },
+    {
+      "id": "datacite",
+      "name": "DataCite REST API",
+      "rollout_phase": "phase_1_and_2",
+      "zero_key_day_1_behavior": "Zero-Key Day-1 (User-Agent/mailto ile 1.000/5 dk).",
+      "auth_and_2026_policy": "Okuma açık; User-Agent/mailto ile 2x hız limiti.",
+      "rate_limits_summary": "5 dk/IP: 3.000 kimlik doğrulamalı, 1.000 tanımlı, 500 tanımsız; doi.org content negotiation 1.000/5 dk.",
+      "license": "Açık DOI üstveri altyapısı",
+      "role_in_stack": "dataset_software_non_crossref_doi_authority",
+      "adr_ids": ["ADR-010"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_datacite"]
+    },
+    {
+      "id": "core",
+      "name": "CORE API v3",
+      "rollout_phase": "phase_2",
+      "zero_key_day_1_behavior": "API anahtarı önerilir -> Faz 2 OA depo yedeği.",
+      "auth_and_2026_policy": "Ücretsiz API anahtarı (Authorization: Bearer <KEY>).",
+      "rate_limits_summary": "Dinamik token-bucket: taban ~5 req/10 sn tekil, 1 req/10 sn batch (X-RateLimit-Limit).",
+      "license": "Ücretsiz akademik katman; tam metinler kurumsal arşiv lisanslarına tabi",
+      "role_in_stack": "phase_2_oa_institutional_repository_fallback",
+      "adr_ids": ["ADR-010"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_core"]
+    },
+    {
+      "id": "orcid",
+      "name": "ORCID Public API",
+      "rollout_phase": "phase_2",
+      "zero_key_day_1_behavior": "Faz 2 yazar tekilleştirme genişlemesi.",
+      "auth_and_2026_policy": "Anonim veya kayıtlı Public Client ID; sürekli polling yasak.",
+      "rate_limits_summary": "12 rps (40 burst); 25k/gün anonim, 100k/gün kayıtlı.",
+      "license": "Public API STRICTLY NON-COMMERCIAL",
+      "role_in_stack": "phase_2_author_disambiguation",
+      "adr_ids": ["ADR-010"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_orcid"]
+    }
+  ],
+  "turkish_academic_ecosystem": [
+    {
+      "id": "tr_dizin",
+      "name": "TÜBİTAK ULAKBİM TR Dizin",
+      "rollout_phase": "phase_2",
+      "official_interface": "development.trdizin.gov.tr — JSON Search API (search.trdizin.gov.tr/api/defaultSearch/{publication|journal|author|institution|publisher}/)",
+      "automation_tier": "conditional_strictly_paced_api_plus_csv_import",
+      "guardrails_tr": "Otomatik IP ban riski nedeniyle >=1,5-2 sn bekleme, eşzamanlılık=1, yerel önbellek, 403/429 circuit-breaker + web XLS/CSV -> CSL-JSON offline dönüştürücü.",
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_tr_dizin"]
+    },
+    {
+      "id": "dergipark",
+      "name": "TÜBİTAK ULAKBİM DergiPark",
+      "rollout_phase": "phase_2_oai_phase_1_indirect_and_hitl",
+      "official_interface": "Dergi bazlı OAI-PMH v2.0 (dergipark.org.tr/api/public/oai/{journal-shortname}/, oai_dc); platform geneli REST arama API'si yok",
+      "automation_tier": "hybrid_indirect_api_plus_targeted_oai_plus_hitl",
+      "guardrails_tr": "HTML scraping YASAK (WAF/Cloudflare). Keşif OpenAlex/Crossref/TR Dizin üzerinden, hedefli dergi taraması OAI-PMH (1-3 sn gecikme), tekil kayıt BibTeX/RIS/PDF import.",
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_tr_dergipark", "ref_tr_harman"]
+    },
+    {
+      "id": "harman_and_uni_oai",
+      "name": "ULAKBİM Harman & Üniversite Kurumsal Arşivleri",
+      "rollout_phase": "phase_2",
+      "official_interface": "OAI-PMH v2.0 (oai_dc, UTF-8) + OpenAIRE harmanlaması",
+      "automation_tier": "clean_standards_based_automation",
+      "guardrails_tr": "Üniversite DSpace/AVESİS OAI-PMH uç noktaları üzerinden yasal açık tez/makale üstverisi.",
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_tr_harman"]
+    },
+    {
+      "id": "yok_tez",
+      "name": "YÖK Ulusal Tez Merkezi",
+      "rollout_phase": "phase_1_and_2_strict_hitl",
+      "official_interface": "Resmî API YOK (CAPTCHA/bot koruması, e-Devlet, telif/KVKK)",
+      "automation_tier": "strict_human_in_the_loop_only",
+      "guardrails_tr": "Scraping ve CAPTCHA atlama KESİNLİKLE YASAK. Kullanıcı izinli PDF/künyeyi indirir; `ri import-local` kanonik Source kaydı (yok_thesis_no, L3_METADATA_CITED veya PDF ile L1_FULLTEXT_SPAN) oluşturur.",
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_tr_yok_tez", "ref_tr_harman"]
+    }
+  ],
+  "document_parsers": [
+    {
+      "id": "jats_xml",
+      "name": "JATS XML (Europe PMC / PMC)",
+      "rollout_phase": "phase_1_mvp",
+      "license": "NISO Z39.96 XML (içerik makale CC lisansına tabi)",
+      "windows_cpu_feasible": true,
+      "python_314_compatible": true,
+      "provenance": "XML XPath / sec_id / p_id / charspan",
+      "tier_verdict": "TIER_0_PREFERRED_WHEN_AVAILABLE",
+      "adr_ids": ["ADR-011"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_api_europe_pmc", "ref_api_ncbi_eutils"]
+    },
+    {
+      "id": "pypdfium2_pdfplumber",
+      "name": "pypdfium2 + pdfplumber",
+      "rollout_phase": "phase_1_mvp",
+      "license": "Apache-2.0 (pypdfium2 / PDFium BSD-3) + MIT (pdfplumber)",
+      "windows_cpu_feasible": true,
+      "python_314_compatible": true,
+      "provenance": "Karakter/satır/kutu bbox (x0, top, x1, bottom) + sayfa no",
+      "tier_verdict": "TIER_1_MANDATORY_MIT_CLEAN_CORE",
+      "adr_ids": ["ADR-011"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_parse_pypdfium2", "ref_parse_pdfplumber"]
+    },
+    {
+      "id": "docling",
+      "name": "IBM Docling (docling[onnxruntime])",
+      "rollout_phase": "phase_2_extra_parse",
+      "license": "MIT (LF AI & Data)",
+      "windows_cpu_feasible": true,
+      "python_314_compatible": false,
+      "python_constraint_note_tr": "<3.14 wheel kısıtı YALNIZCA opsiyonel --extra parse grubuna kapsamlanmıştır; çekirdek requires-python >=3.11 kalır.",
+      "provenance": "Native DoclingDocument -> DocItem.prov (page_no, bbox, charspan)",
+      "tier_verdict": "TIER_2_PHASE_2_OPTIONAL_EXTRA_PARSE",
+      "adr_ids": ["ADR-011"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_parse_docling"]
+    },
+    {
+      "id": "grobid",
+      "name": "GROBID (CRF / TEI XML)",
+      "rollout_phase": "phase_2_or_3_optional",
+      "license": "Apache-2.0",
+      "windows_cpu_feasible": false,
+      "windows_note_tr": "Docker/WSL2 + 4-8 GB RAM gerektirir; hafif dizüstü varsayılanı olamaz.",
+      "provenance": "teiCoordinates (page,x,y,w,h)",
+      "tier_verdict": "TIER_3_OPTIONAL_DOCKER_SIDECAR",
+      "adr_ids": ["ADR-011"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_parse_grobid"]
+    },
+    {
+      "id": "marker",
+      "name": "Marker (datalab-to/marker)",
+      "rollout_phase": "excluded_from_core",
+      "license": "Kod Apache-2.0; Ağırlıklar Modified Open RAIL-M (>$5M gelir/fon veya rakip ticari kısıt)",
+      "windows_cpu_feasible": false,
+      "provenance": "JSON blok/sayfa/bbox (PARTIAL)",
+      "tier_verdict": "TIER_3_OPTIONAL_GPU_WITH_WEIGHTS_LICENSE_WARNING",
+      "adr_ids": ["ADR-011"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_parse_marker"]
+    },
+    {
+      "id": "pymupdf",
+      "name": "PyMuPDF / pymupdf4llm",
+      "rollout_phase": "permanently_excluded",
+      "license": "GNU AGPL-3.0 (ticari lisans Artifex)",
+      "windows_cpu_feasible": true,
+      "provenance": "fitz get_text('dict'/'blocks') rect [x0,y0,x1,y1]",
+      "tier_verdict": "PERMANENTLY_EXCLUDED_FROM_MIT_CORE_AGPL",
+      "adr_ids": ["ADR-011"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_parse_pymupdf"]
+    },
+    {
+      "id": "mineru",
+      "name": "MinerU (opendatalab/MinerU)",
+      "rollout_phase": "permanently_excluded",
+      "license": "MinerU Open Source License (özel/source-available Apache-2.0 türevi: >100M MAU veya >$20M/ay gelir üstü ticari lisans, zorunlu atıf, otomatik fesih) [CORRECTED: EXT-05]",
+      "windows_cpu_feasible": false,
+      "windows_note_tr": "VLM 1.2B CPU'da yavaş; Windows'ta Python 3.10-3.12 sınırı (ray 3.13 uyumsuz).",
+      "provenance": "Orta JSON bbox (PARTIAL)",
+      "tier_verdict": "PERMANENTLY_EXCLUDED_FROM_MIT_CORE_NON_OSI",
+      "adr_ids": ["ADR-011"],
+      "verification_status": "CORRECTED",
+      "source_ids": ["ref_parse_mineru", "ref_parse_mineru_license"]
+    }
+  ],
+  "storage_and_indexing": [
+    {
+      "engine": "In-Memory Python + Turkish fold_tr()",
+      "role": "PHASE_1_MVP_DEFAULT_SEARCH",
+      "activation_threshold_tr": "<500 kaynak (<5 ms arama, 0 ek veritabanı dosyası).",
+      "windows_friction": "zero_pure_python",
+      "bm25": "in_memory_keyword_and_metadata_ranking",
+      "vector_ann": "none",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_data_pydantic_v2"]
+    },
+    {
+      "engine": "SQLite + FTS5 (.research/index.db)",
+      "role": "PHASE_2_DERIVED_LOCAL_INDEX",
+      "activation_threshold_tr": ">500 kaynak (veya büyük çok-belgeli korpuslar); `ri index rebuild` ile kanonik JSONL'den yeniden üretilir.",
+      "windows_friction": "zero_python_stdlib",
+      "bm25": "production_grade_native_bm25_with_tr_pre_normalization",
+      "vector_ann": "none",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_store_sqlite_fts5"]
+    },
+    {
+      "engine": "SQLite + sqlite-vec (--extra semantic)",
+      "role": "PHASE_2B_3_OPT_IN_HYBRID",
+      "activation_threshold_tr": "Yalnız >2.000 belge veya TR<->EN diller arası kavramsal boşluk eşiğinde.",
+      "windows_friction": "very_low_dll_wheel",
+      "bm25": "hybrid_rrf_with_fts5",
+      "vector_ann": "exact_brute_force_optimal_under_100k_200k_vectors",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_store_sqlite_vec"]
+    },
+    {
+      "engine": "DuckDB (fts + vss)",
+      "role": "OPTIONAL_LARGE_BIBLIOMETRICS_OLAP_ONLY",
+      "windows_friction": "low",
+      "bm25": "manual_rebuild_required",
+      "vector_ann": "experimental_ram_resident_hnsw",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_store_duckdb_vss"]
+    },
+    {
+      "engine": "LanceDB",
+      "role": "REJECT_OVERKILL",
+      "windows_friction": "low_rust_wheel",
+      "bm25": "built_in_hybrid",
+      "vector_ann": "ivf_pq_multimodal",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_store_lancedb"]
+    },
+    {
+      "engine": "Chroma",
+      "role": "REJECT_REDUNDANT_WITH_SQLITE_VEC",
+      "windows_friction": "moderate_heavy_deps",
+      "bm25": "limited",
+      "vector_ann": "hnsw_hnswlib",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_store_sqlite_vec"]
+    }
+  ],
+  "evaluation_harnesses": [
+    {
+      "tool": "pytest + Pydantic v2 + respx / VCR.py + pure-pytest Deterministic Adversarial Suite",
+      "layer": "PHASE_1_L1_AND_DETERMINISTIC_ADVERSARIAL",
+      "cost_usd": 0.0,
+      "target_runtime_sec": 30,
+      "scope_tr": "Her PR'da L1 sözleşme + uydurma DOI, retracted, Preprint-VoR, sentetik sızıntı, API anahtarı sızıntısı, pack kural ihlali ve PDF prompt-injection zarf testleri (sıfır dış eval framework).",
+      "adr_ids": ["ADR-013"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_data_pydantic_v2", "ref_eval_anthropic_2026"]
+    },
+    {
+      "tool": "Promptfoo (OpenAI acquired Mar 9, 2026; OSS CLI active)",
+      "layer": "PHASE_2_L2_SEMANTIC_ADVERSARIAL",
+      "caveat_tr": "Faz 2'de semantik claim overreach, attribution drift ve canlı prompt injection için eklenir. OpenAI'ın yerel Evals ürünü yerine Promptfoo önerdiği alt-iddiası UNVERIFIABLE [EXT-22] olarak dışlanmıştır.",
+      "adr_ids": ["ADR-013"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_eval_promptfoo"]
+    },
+    {
+      "tool": "Inspect AI (UK AISI) + 3-Host Parity Protocol + DeepResearch Bench / AstaBench / VeriScore / tau-bench",
+      "layer": "PHASE_2_L3_TRAJECTORY_PASS_POW_3_AND_3_HOST_PARITY",
+      "adr_ids": ["ADR-013"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_eval_inspect_ai", "ref_eval_astabench", "ref_eval_deepresearch_bench", "ref_eval_veriscore", "ref_eval_tau_bench"]
+    }
+  ],
+  "interoperability_tools": [
+    {
+      "tool": "Zotero Local API (localhost:23119/api/)",
+      "rollout_phase": "phase_2",
+      "status_2026": "Zotero 7-9: kesinlikle salt-okunur (GET). Zotero 10+: tam okuma+yazma (POST /api/local/authorize ile çalışma zamanı yerel anahtar).",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_interop_zotero"]
+    },
+    {
+      "tool": "Better BibTeX (BBT)",
+      "rollout_phase": "phase_2",
+      "status_2026": "localhost:23119/better-bibtex/json-rpc ve dinamik CSL-JSON / BibLaTeX pull-export + kararlı citekey.",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_interop_bbt"]
+    },
+    {
+      "tool": "Obsidian",
+      "rollout_phase": "phase_1_native_markdown_phase_2_deep_links",
+      "status_2026": "YAML frontmatter + düz Markdown + [@citekey] + zotero://open-pdf/... ile doğrudan vault uyumu.",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_interop_zotero"]
+    },
+    {
+      "tool": "Pandoc (--citeproc)",
+      "rollout_phase": "phase_2_general_phase_1_docxkit_t07",
+      "status_2026": "Kanonik CSL-JSON (--bibliography + --csl) ile DOCX/LaTeX/PDF; T07 özel şablonlar için Faz 1'de docxkit OOXML köprüsü.",
+      "adr_ids": ["ADR-008"],
+      "verification_status": "CONFIRMED",
+      "source_ids": ["ref_interop_pandoc", "ref_data_csl_json"]
+    }
+  ]
+}

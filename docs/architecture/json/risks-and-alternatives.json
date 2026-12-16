@@ -1,0 +1,485 @@
+{
+  "metadata": {
+    "document_id": "risks-and-alternatives",
+    "companion_markdown": "docs/architecture/09-risks-debt-and-alternatives.md",
+    "schema_version": "2.0.0",
+    "architecture_version": "2.0",
+    "generated_at": "2026-12-15",
+    "language": "tr",
+    "addresses_gaps": [
+      "GAP-01",
+      "GAP-02"
+    ],
+    "verifier_corrections_applied": [
+      "EXT-03 (Unpaywall free 6-month snapshots retired)",
+      "EXT-05 (MinerU Open Source License non-OSI commercial clause >100M MAU / >$20M/mo + mandatory attribution + auto-termination)",
+      "EXT-06 (Retraction Watch GitLab lacks standalone machine-readable CC BY 4.0 LICENSE file)",
+      "AGY-07 (Antigravity skills.json exact folder names only due to local-vs-online regex/wildcard conflict)",
+      "EXT-22 (dropped unverifiable MAF Go SDK and OpenAI recommending Promptfoo over native Evals)",
+      "BUG-01 aggravated (100% dead code in both TÜBİTAK and APA formats)",
+      "BUG-02 aggravated (API key leaks to cache + stderr lines 137,140 + breaks cache hash on rotation)",
+      "BUG-07 aggravated (trailing dot 1.1.!=1.1 + 4 unrelated false-positive section pairs)"
+    ]
+  },
+  "risk_and_threat_register": [
+    {
+      "id": "R-01",
+      "domain": "security_secrets",
+      "title": "API Anahtarı Sızıntısı ve Önbellek Anahtarı Kırılması (BUG-02 Ağırlaştırılmış)",
+      "likelihood": "high",
+      "impact": "critical",
+      "evidence_type": "REPO_FACT",
+      "evidence": "tools/verify_source.py:114,125,137,140,193-202 OPENALEX_API_KEY değerini sources/cache/*.json ve stderr çıktısına düz metin yazıyor; anahtar rotasyonunda önbellek hash'i kırılıyor.",
+      "mitigation": "Faz 0 v0.1.1 hotfix + Faz 1 research-intel: Pydantic SecretStr, URL sanitizer, kimlik bilgisinden bağımsız cache_key ve Faz 1 pytest ADV-09 kapısı.",
+      "related_adrs": [
+        "ADR-012",
+        "ADR-014"
+      ]
+    },
+    {
+      "id": "R-02",
+      "domain": "security_agent",
+      "title": "Güvenilmez PDF / Web Metninden Dolaylı Prompt Injection (ADV-08)",
+      "likelihood": "medium",
+      "impact": "critical",
+      "evidence_type": "VERIFIED",
+      "evidence": "Dış makale metinlerine gizlenen talimatlarla doğrulama kapılarını atlatma veya sahte SUPPORTED kararı üretme riski.",
+      "mitigation": "Katman A %100 deterministik Python'da; Katman B prepare-entailment untrusted_source_excerpt zarfı + batch_sha256 + katı Pydantic enum; Faz 1 pytest zarf + Faz 2 Promptfoo canlı red-team.",
+      "related_adrs": [
+        "ADR-009",
+        "ADR-013"
+      ]
+    },
+    {
+      "id": "R-03",
+      "domain": "security_mcp",
+      "title": "Yerel stdio MCP Sandbox Yokluğu ve Araç Zehirleme",
+      "likelihood": "medium",
+      "impact": "high",
+      "evidence_type": "VERIFIED",
+      "evidence": "MCP 2026-07-28 local-server-security belgesi yerel stdio sunucularının sandbox olmadığını ve tool poisoning/shadowing/rug pull tehditlerini doğrular.",
+      "mitigation": "Faz 1-2 %100 CLI-First (host sandbox: Codex mxc, Antigravity AppContainer, Claude Code Bash); Faz 3 koşullu ince MCP (3-5 kaba taneli araç).",
+      "related_adrs": [
+        "ADR-006"
+      ]
+    },
+    {
+      "id": "R-04",
+      "domain": "security_code_execution",
+      "title": "Kontrolsüz Veri Analizi Betiği Yürütme",
+      "likelihood": "medium",
+      "impact": "high",
+      "evidence_type": "VERIFIED",
+      "evidence": "Sakana AI Scientist-v2 (arXiv:2504.08066) sandbox olmadan otonom Python betik yürütmenin dosya/ağ/kaynak risklerini gösterdi.",
+      "mitigation": "Analiz betikleri analysis/ altına açık dosya olarak yazılır, host sandbox + HITL onayıyla çalıştırılır, data/raw/ SHA-256 değişmezliği denetlenir.",
+      "related_adrs": [
+        "ADR-001",
+        "ADR-012"
+      ]
+    },
+    {
+      "id": "R-05",
+      "domain": "license_hygiene",
+      "title": "Copyleft ve Kısıtlı Lisans Bulaşması (PyMuPDF AGPL-3.0, MinerU Özel Lisans, Marker RAIL-M)",
+      "likelihood": "high",
+      "impact": "critical",
+      "evidence_type": "VERIFIED",
+      "evidence": "EXT-04 & EXT-05: PyMuPDF GNU AGPL-3.0; opendatalab/MinerU saf Apache-2.0 değil (MinerU Open Source License: >100M MAU veya >$20M/ay gelirde ticari lisans + zorunlu çevrimiçi atıf + otomatik fesih); Marker ağırlıkları Modified Open RAIL-M (>$5M gelir/fon kısıtı).",
+      "mitigation": "MIT çekirdekte yalnız OSI-izinli bağımlılıklar (pypdfium2 Apache-2.0, pdfplumber MIT; Faz 2 --extra parse docling[onnxruntime] MIT); PyMuPDF ve MinerU kalıcı dışlanır; CI pip-licenses kapısı.",
+      "related_adrs": [
+        "ADR-011"
+      ]
+    },
+    {
+      "id": "R-06",
+      "domain": "data_licensing_and_tos",
+      "title": "Üçüncü Taraf Akademik Veri Seti ve API Kullanım Koşulları (EXT-06 Düzeltili)",
+      "likelihood": "medium",
+      "impact": "medium",
+      "evidence_type": "VERIFIED",
+      "evidence": "EXT-06: gitlab.com/crossref/retraction-watch-data deposunda bağımsız makine-okunur CC BY 4.0 LICENSE dosyası yok; S2 yeniden dağıtımı kısıtlar; arXiv mirroring yasaktır; ORCID Public API yalnız non-commercial.",
+      "mitigation": "Retraction Watch 'Crossref & Retraction Watch (CSI) atfıyla açık kamusal kaynak' olarak belgelenir; S2/arXiv/ORCID ve PDF'ler asla yeniden dağıtılmaz, yalnız yerel önbellekte tutulur.",
+      "related_adrs": [
+        "ADR-010",
+        "ADR-012"
+      ]
+    },
+    {
+      "id": "R-07",
+      "domain": "kvkk_privacy",
+      "title": "KVKK (6698) Kişisel Veri veya Ham Prompt Sızıntısı",
+      "likelihood": "medium",
+      "impact": "critical",
+      "evidence_type": "DESIGN",
+      "evidence": "Ham anket/katılımcı verilerinin veya hassas oturum promptlarının Git'e commit edilmesi 6698 sayılı KVKK ve etik kurul ihlaline yol açar.",
+      "mitigation": "İki akışlı ayrım (ADR-012): Git-izlenen düz PROV-O logs/provenance.jsonl yalnız ID, SHA-256, araç/model sürümü ve etkinlik içerir (PII/prompt/anahtar yasak); .research/{traces,cache,entailment}/ ve data/raw/ .gitignore altında; ri check privacy kapısı.",
+      "related_adrs": [
+        "ADR-012"
+      ]
+    },
+    {
+      "id": "R-08",
+      "domain": "ethics_and_uyz",
+      "title": "TÜBİTAK ÜYZ ve Uluslararası Dergi AI Beyanı Eksikliği",
+      "likelihood": "medium",
+      "impact": "high",
+      "evidence_type": "REPO_FACT",
+      "evidence": "Mevcut depoda logs/ai-use-log.md elle tutulur, gitignored ve yalnız 2209-A'ya özeldir.",
+      "mitigation": "Her ri etkinliği düz PROV-O logs/provenance.jsonl'a (gereksiz @context yükü olmadan) yazılır; ri export ai-disclosure --format tubitak-uyz|ieee|elsevier|generic (+ opsiyonel ri export prov-jsonld) deterministik beyan üretir.",
+      "related_adrs": [
+        "ADR-008",
+        "ADR-012"
+      ]
+    },
+    {
+      "id": "R-09",
+      "domain": "academic_apis",
+      "title": "2026 API Fiyatlandırma ve Emeklilik Kırılmaları (EXT-01..EXT-03)",
+      "likelihood": "high",
+      "impact": "high",
+      "evidence_type": "VERIFIED",
+      "evidence": "OpenAlex 24 Şub 2026 kullanım bazlı fiyatlandırma ($1,01/gün ücretsiz anahtar, search=$1/1k, filter=$0,10/1k, lookup=$0); Unpaywall /v2/search 18 Eyl 2026 410 Gone VE ücretsiz 6 aylık snapshot'lar emekli (EXT-03); S2 1 req/sn.",
+      "mitigation": "Zero-Key Day-1 keşif (OpenAlex $0 lookup + Crossref Polite + Europe PMC + arXiv + Offline Retraction Watch), ücretsiz OpenAlex anahtarıyla tam bütçe/per_page=100/select=/önbellek/cost_usd telemetrisi; Faz 2 S2 paper/batch.",
+      "related_adrs": [
+        "ADR-010"
+      ]
+    },
+    {
+      "id": "R-10",
+      "domain": "turkish_ecosystem",
+      "title": "TR Dizin IP Ban, DergiPark WAF ve YÖK Tez CAPTCHA Kısıtı",
+      "likelihood": "high",
+      "impact": "medium",
+      "evidence_type": "VERIFIED",
+      "evidence": "TR Dizin hızlı istekte IP ban uygular; DergiPark HTML scraping WAF'a takılır; YÖK Tez resmî API'siz ve CAPTCHA/e-Devlet korumalıdır.",
+      "mitigation": "Faz 2 TR adaptörleri: TR Dizin >=2 sn aralık + circuit-breaker + CSV/XLS import; DergiPark yalnız OpenAlex/Crossref/TR Dizin + dergi OAI-PMH (HTML scraping yasak); YÖK Tez kesin HITL yerel import (L3_METADATA_CITED -> PDF yüklenince L1, CAPTCHA asla aşılmaz).",
+      "related_adrs": [
+        "ADR-009",
+        "ADR-010"
+      ]
+    },
+    {
+      "id": "R-11",
+      "domain": "cross_host_portability",
+      "title": "Claude Code, Codex ve Antigravity Keşif/Şema Ayrışması (EXT-09..12, AGY-07)",
+      "likelihood": "high",
+      "impact": "high",
+      "evidence_type": "VERIFIED",
+      "evidence": "Claude Code .agents/skills okumaz ve CLAUDE.local.md AGENTS.md yedeğini kapatır; Antigravity 1-düzey tarar, 24 KB kırpar ve skills.json yerel/çevrimiçi regex çelişkilidir (AGY-07); Codex v0.176+ description gizler.",
+      "mitigation": "AGENTS.md (<=200 satır/16 KB) + @AGENTS.md CLAUDE.md; varsayılan ri install-skills --global (~/.agents/skills/ + ~/.claude/skills/, opsiyonel --local, 0 symlink); 12 odaklanmış 1-düzey düz <verb-noun> skill; yalnız 5 güvenli frontmatter alanı; CI-G1..CI-G8.",
+      "related_adrs": [
+        "ADR-004",
+        "ADR-005",
+        "ADR-007"
+      ]
+    },
+    {
+      "id": "R-12",
+      "domain": "windows_and_python_runtime",
+      "title": "Windows Symlink, PowerShell 5.1, Encoding, EOL ve Docling Wheel Riski",
+      "likelihood": "high",
+      "impact": "high",
+      "evidence_type": "VERIFIED_AND_REPO_FACT",
+      "evidence": "Windows core.symlinks=false symlink'i bozar; PS 5.1 curl alias'ı kırılır (REPO-14) ve JSON tırnaklarını yutar; cp1254 encoding ve EOL drift; Python 3.14 üzerinde docling/onnxruntime Windows wheel belirsizliği.",
+      "mitigation": "Sıfır symlink; tüm yapısal CLI girdilerinde --input/--stdin (UTF-8); çekirdek requires-python >=3.11 (3.14 uyumlu!), <3.14 kısıtı yalnız Faz 2 --extra parse Docling'e izole edilir; EOL CI kapısı; Word COM timeout + tek oturum.",
+      "related_adrs": [
+        "ADR-004",
+        "ADR-006",
+        "ADR-011"
+      ]
+    },
+    {
+      "id": "R-13",
+      "domain": "epistemic_and_mas",
+      "title": "Context Rot, Zincirleme Halüsinasyon, Token Patlaması (15x) ve pass^k Çöküşü",
+      "likelihood": "high",
+      "impact": "critical",
+      "evidence_type": "VERIFIED",
+      "evidence": "Chroma 2025 (18 modelde context rot), MAST (%41-%86+ hata), Anthropic (çoklu ajan ~15x token), OpenScholar (%78-90 ham atıf halüsinasyonu), tau-bench (0.75^3 = %42,2).",
+      "mitigation": "İzole alt-ajanlar + PaperQA2 RCS + dosya blackboard + effort scaling (maks 5 işçi) + 5 Yetenek Kapısı (CG1-CG5) + kademeli kanıt (L1/L2/L3) + Faz 1 pytest adversarial ve Faz 2 Promptfoo/Inspect AI pass^3 >= 0.90.",
+      "related_adrs": [
+        "ADR-001",
+        "ADR-009",
+        "ADR-013"
+      ]
+    },
+    {
+      "id": "R-14",
+      "domain": "document_ingestion",
+      "title": "Taranmış PDF / Karmaşık Çok-Sayfalı Tablo & Denklem Ayrıştırma Kaybı",
+      "likelihood": "medium",
+      "impact": "medium",
+      "evidence_type": "VERIFIED",
+      "evidence": "pypdfium2+pdfplumber karmaşık çok sütunlu/taranmış PDF'lerde sınırlı; Docling ONNX OCR'ı Windows CPU'da yavaşlayabilir.",
+      "mitigation": "Faz 1 JATS XML önceliği + pypdfium2/pdfplumber + şeffaf L2_ABSTRACT_ONLY/L3_METADATA_CITED düşüşü; Faz 2 --extra parse IBM Docling ONNX (born-digital'de OCR kapalı).",
+      "related_adrs": [
+        "ADR-009",
+        "ADR-011"
+      ]
+    },
+    {
+      "id": "R-15",
+      "domain": "network_resilience",
+      "title": "Geçici Ağ Hatasının Yanlış CONFLICT İşaretlenmesi (BUG-03)",
+      "likelihood": "medium",
+      "impact": "medium",
+      "evidence_type": "REPO_FACT",
+      "evidence": "tools/verify_source.py:256-261 timeout/5xx anında None yerine False dönerek kaynağı CONFLICT işaretliyor.",
+      "mitigation": "exit_code=3 (transient_error) ile exit_code=4 (UNVERIFIED_BLOCKED/RETRACTED_BLOCKED) kesin ayrımı + exponential backoff + Retry-After.",
+      "related_adrs": [
+        "ADR-009"
+      ]
+    },
+    {
+      "id": "R-16",
+      "domain": "migration_continuity",
+      "title": "Mevcut tubitak-2209a-kit Kullanıcı Çalışma Alanlarının Kırılması (GAP-02)",
+      "likelihood": "medium",
+      "impact": "high",
+      "evidence_type": "REPO_FACT",
+      "evidence": "project.json, sources/references.json ve literature-matrix.xlsx kullanan mevcut 2026 başvurularının iki-repo geçişinde aksama riski.",
+      "mitigation": "Faz 0'da tubitak-2209a-kit v0.1.1 hotfix -> v0.1-tubitak-2026 LTS dondurması; Faz 1 yeni research-intel reposunda yedekli/kayıpsız ri migrate-legacy köprüsü.",
+      "related_adrs": [
+        "ADR-014"
+      ]
+    }
+  ],
+  "technical_debt_ledger": [
+    {
+      "id": "TD-01",
+      "severity": "critical",
+      "bug_refs": [
+        "BUG-01"
+      ],
+      "location": "tools/check_application.py:236-240, tools/bibkit.py:91-156",
+      "summary": "_doi_check() parantezli yıl aradığı ve tüm satırı böldüğü için hem TÜBİTAK hem APA biçiminde eksik DOI'ler için %100 ölü kod.",
+      "target_phase": "Phase 0 LTS Hotfix + Phase 1",
+      "related_adrs": [
+        "ADR-014",
+        "ADR-013"
+      ]
+    },
+    {
+      "id": "TD-02",
+      "severity": "critical",
+      "bug_refs": [
+        "BUG-02"
+      ],
+      "location": "tools/verify_source.py:114,125,137,140,193-202",
+      "summary": "OPENALEX_API_KEY disk önbelleğine ve hata anında stderr'e düz metin sızıyor; anahtar rotasyonunda önbellek hash'i kırılıyor.",
+      "target_phase": "Phase 0 LTS Hotfix + Phase 1",
+      "related_adrs": [
+        "ADR-012",
+        "ADR-014"
+      ]
+    },
+    {
+      "id": "TD-03",
+      "severity": "high",
+      "bug_refs": [
+        "BUG-07"
+      ],
+      "location": "tools/check_consistency.py:50-53,185-195",
+      "summary": "Sondaki nokta farkı ('1.1.'!='1.1') nedeniyle 1.1/1.2 kaçıyor, Yöntem/Takvim eşleşmiyor ve 4 alakasız bölüm çifti (2↔2, 4↔4, 5↔5, 6↔6) yanlış-pozitif karşılaştırılıyor.",
+      "target_phase": "Phase 0 LTS Hotfix + Phase 1",
+      "related_adrs": [
+        "ADR-014"
+      ]
+    },
+    {
+      "id": "TD-04",
+      "severity": "high",
+      "bug_refs": [],
+      "location": "pyproject.toml:22-23, tools/config.py:22",
+      "summary": "package = false ve Repo=Workspace kilidi; 14 araçta sys.path.insert; çoklu proje ve temiz güncelleme imkânsız.",
+      "target_phase": "Phase 1 (Yeni research-intel reposu)",
+      "related_adrs": [
+        "ADR-002"
+      ]
+    },
+    {
+      "id": "TD-05",
+      "severity": "high",
+      "bug_refs": [
+        "BUG-03",
+        "BUG-04",
+        "BUG-05",
+        "BUG-06"
+      ],
+      "location": "tools/verify_source.py:256-261, md2docx.py:196, check_application.py:133, init_project.py:210-214",
+      "summary": "Ağ hatası->CONFLICT, institution_aliases düşmesi, Başlık marka taraması eksikliği ve --set-json tip atlaması.",
+      "target_phase": "Phase 0 LTS Hotfix + Phase 1",
+      "related_adrs": [
+        "ADR-014"
+      ]
+    },
+    {
+      "id": "TD-06",
+      "severity": "high",
+      "bug_refs": [],
+      "location": "project.json, rules/*.json, sources/references.json, matrix-rows/*.json",
+      "summary": "Pydantic v2 / JSON Schema, CSL-JSON, locale, SourceSpan çıpalama, L1/L2/L3 kanıt düzeyi, retraction/VoR bağı ve düz PROV-O defteri yok.",
+      "target_phase": "Phase 1",
+      "related_adrs": [
+        "ADR-008",
+        "ADR-009"
+      ]
+    },
+    {
+      "id": "TD-07",
+      "severity": "high",
+      "bug_refs": [],
+      "location": "sources/literature-matrix.xlsx, tools/matrix.py",
+      "summary": "İkili XLSX kanonik depo olarak Git diff/merge engeli oluşturuyor; yinelenen ID ve span koordinatı yok.",
+      "target_phase": "Phase 1",
+      "related_adrs": [
+        "ADR-008"
+      ]
+    },
+    {
+      "id": "TD-08",
+      "severity": "medium",
+      "bug_refs": [],
+      "location": "tools/* (4x kod tekrarı)",
+      "summary": "4 Türkçe normalizer, 4 MD başlık ayrıştırıcı, 3 yazar-yıl atıf çıkarıcı, 4 pipe-table parser ve 12 elle sys.argv ayrıştırıcı.",
+      "target_phase": "Phase 1",
+      "related_adrs": [
+        "ADR-002"
+      ]
+    },
+    {
+      "id": "TD-09",
+      "severity": "medium",
+      "bug_refs": [],
+      "location": "templates/{proposal,tybs-application}.md, proposal-writing/SKILL.md:36-46, academic-research/SKILL.md:32, README.md:12",
+      "summary": "3 yönlü bölüm numaralama sapması, README '14 araç' vs 21 dosya tutarsızlığı, Windows'ta kırılan ham curl -s ve bozuk SectionWriter.SECTIONS atıfları.",
+      "target_phase": "Phase 0 (curl hotfix) + Phase 1",
+      "related_adrs": [
+        "ADR-003",
+        "ADR-005"
+      ]
+    },
+    {
+      "id": "TD-10",
+      "severity": "medium",
+      "bug_refs": [],
+      "location": "tools/sync_skills.py, 25 parçalı skill (.claude/ -> .agents/)",
+      "summary": "Ters yönlü skill senkronizasyonu, 25 skill parçalanması, frontmatter/boyut/düz-dizin/symlink CI kapısı yok, 2209-A skill'leri çekirdekle karışık.",
+      "target_phase": "Phase 1 (12 odaklanmış skill + global dağıtım)",
+      "related_adrs": [
+        "ADR-003",
+        "ADR-004",
+        "ADR-005"
+      ]
+    },
+    {
+      "id": "TD-11",
+      "severity": "medium",
+      "bug_refs": [],
+      "location": "tests/*",
+      "summary": "API JSON ayrıştırıcıları, sample_report, import_draft PDF yolu ve docx_to_pdf.ps1 sıfır testli; 3x fake_bibkit kopyası ve importlib.reload hack'i.",
+      "target_phase": "Phase 0-1",
+      "related_adrs": [
+        "ADR-013"
+      ]
+    },
+    {
+      "id": "TD-12",
+      "severity": "low_medium",
+      "bug_refs": [],
+      "location": "tools/docxkit.py:87-126, check_consistency.py:61, rules/writing-lint.json:33,47,52,62",
+      "summary": "Kişisel proje kalıntıları (KL * stilleri, N>=450, site, docs/kaynaklar.md) ve 40 kelime vs 25 kelime çelişkisi.",
+      "target_phase": "Phase 1 (dil-parametrik writing-{tr,en}.json)",
+      "related_adrs": [
+        "ADR-003"
+      ]
+    },
+    {
+      "id": "TD-13",
+      "severity": "low",
+      "bug_refs": [
+        "BUG-08",
+        "BUG-09",
+        "BUG-10",
+        "BUG-11",
+        "BUG-12"
+      ],
+      "location": "tools/{check_writing,sample_report,docx_to_pdf,md2docx,bibkit}.py, docx_to_pdf.ps1",
+      "summary": "Import-time yol, geçici PNG sızıntısı, PS1 içinden uv + çift Word COM / timeout yok, çift reconfigure, format_entry_apa IndexError.",
+      "target_phase": "Phase 0 (docx_to_pdf.ps1) + Phase 1",
+      "related_adrs": [
+        "ADR-002",
+        "ADR-011"
+      ]
+    },
+    {
+      "id": "TD-14",
+      "severity": "low",
+      "bug_refs": [],
+      "location": "tools/docx_to_pdf.ps1, 12 .py, 10 SKILL.md, logs/*.md",
+      "summary": ".gitattributes ile çelişen EOL karmaşası (docx_to_pdf.ps1 0 CRLF/52 LF) ve kök logs/*.md çift kopyaları.",
+      "target_phase": "Phase 0 (docx_to_pdf.ps1 CRLF) + Phase 1",
+      "related_adrs": [
+        "ADR-002"
+      ]
+    }
+  ],
+  "rejected_alternative_architectures": [
+    {
+      "id": "ALT-01",
+      "name": "Harici Python Orkestrasyon Framework Çekirdeği (LangGraph / CrewAI / Microsoft Agent Framework / Temporal)",
+      "related_adrs": [
+        "ADR-001"
+      ],
+      "counter_evidence": [
+        "Çifte orkestrasyon anti-pattern'i: aktif Claude Code/Codex/Antigravity oturumu içinde ikinci LLM motoru çift API anahtarı, çift faturalama ve sandbox/HITL kırılması üretir.",
+        "UC Berkeley MAST (arXiv:2503.13657): 7 çoklu-ajan çerçevesinde %41-%86+ hata oranı; konuşma tabanlı çoklu-ajan desenleri (AutoGen/AG2, CrewAI) kırılgan.",
+        "Temporal ayrı sunucu/Docker ister; orijinal AutoGen legacy olup Semantic Kernel ile kurumsal .NET/Python odaklı Microsoft Agent Framework'e birleşti (EXT-21). 5 Yetenek Kapısı (CG1-CG5) için saf Python + JSON yeterlidir."
+      ],
+      "reversal_trigger": "Faz 3'te host-dışı gece boyu toplu headless/CI çalıştırma gerekirse Katman 1 çekirdek üzerine opsiyonel PydanticAI + Prefect 3.0 (SaaS'ta Temporal) kabuğu eklenir."
+    },
+    {
+      "id": "ALT-02",
+      "name": "MCP-First / A2A-First Dağıtık Mikro-Ajan Mimarisi",
+      "related_adrs": [
+        "ADR-006"
+      ],
+      "counter_evidence": [
+        "MCP 2026-07-28 local-server-security: yerel stdio aktarımı protokol düzeyinde sandbox sağlamaz ve tool poisoning/shadowing/rug pull yüzeyi açar.",
+        "3 host arasında 3 ayrı MCP konfigürasyon dosyası (.mcp.json, .agents/mcp_config.json, trusted .codex/config.toml) ve uyumsuz env var kuralları (AGY-04) bakım borcu doğurur.",
+        "A2A v1.0.0 kurumlar-arası opak uzak ajan protokolüdür; yerel dosya blackboard tabanlı araştırma işletim sisteminde kalıcı olarak reddedilmiştir."
+      ],
+      "reversal_trigger": "Kabuksuz istemci, uzak OAuth 2.1 Streamable HTTP servisi veya Antigravity MCP Apps (ui://) gerektiğinde Faz 3'te 3-5 kaba taneli araçlık ince MCP 2026-07-28 sarmalayıcısı eklenir."
+    },
+    {
+      "id": "ALT-03",
+      "name": "Saf Prompt / SKILL.md-Only Mimari (Deterministik Python Çekirdeği Olmadan)",
+      "related_adrs": [
+        "ADR-001",
+        "ADR-009",
+        "ADR-013"
+      ],
+      "counter_evidence": [
+        "OpenScholar (Nature Şub 2026, EXT-17): parametrik öncü modellerde %78-90 atıf halüsinasyonu.",
+        "MAST (EXT-18): hataların ~%68'i deterministik tasarım ve görev doğrulama eksikliğinden kaynaklanır.",
+        "tau-bench & Anthropic Evals (EXT-23): %75 tek-deneme başarısı pass^3'te %42,2'ye çöker; Chroma Context Rot (18 model) uzun bağlamda kural unutmayı kanıtlar; $0 L1/L2-Det CI testi kurulamaz."
+      ],
+      "reversal_trigger": "Yok — deterministik Katman 1 çekirdek bilimsel doğruluk için vazgeçilmezdir."
+    },
+    {
+      "id": "ALT-04",
+      "name": "Vektör-Öncelikli RAG, Monolitik DB ve Agresif Otomatik Kazıma (Chroma / PyMuPDF / MinerU / Scraper)",
+      "related_adrs": [
+        "ADR-008",
+        "ADR-010",
+        "ADR-011"
+      ],
+      "counter_evidence": [
+        "PaperQA2 (arXiv:2409.13740) ve OpenScholar ham parça RAG yerine RCS + iteratif erişimin üstünlüğünü kanıtladı; Faz 1 (<500 kaynak) bellek-içi Türkçe katlamalı arama (<5 ms), Faz 2 (>500 kaynak) atılabilir SQLite+FTS5 (BM25) sıfır model ve sıfır embedding drift ile yeterlidir.",
+        "PyMuPDF GNU AGPL-3.0 (EXT-04) ve MinerU ticari eşikli MinerU Open Source License (EXT-05) MIT çekirdek hijyenini bozar.",
+        "YÖK Tez CAPTCHA/API yokluğu, DergiPark WAF ve TR Dizin IP ban riski agresif kazımayı hukuken ve teknik olarak geçersiz kılar."
+      ],
+      "reversal_trigger": "Korpus >2.000 belge / >50.000 pasaj eşiğini aşarsa veya TR<->EN kavramsal açık ölçülürse kanonik JSONL korunarak Faz 2B/3'te .research/index.db içine opsiyonel --extra semantic sqlite-vec açılır."
+    }
+  ]
+}

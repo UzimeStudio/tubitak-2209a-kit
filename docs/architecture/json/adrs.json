@@ -1,0 +1,304 @@
+{
+  "schema_version": "2.0.0",
+  "contract_version": "2.0.0",
+  "document_id": "adrs",
+  "generated_at": "2026-12-15",
+  "system_name": "Research Intelligence Kit",
+  "adr_count": 14,
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "title": "Two-Layer Hybrid Orchestration & Non-Linear Core Capability Gates (`CG1`–`CG5`)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-10", "linear_waterfall_lockin"],
+      "context_tr": "UC Berkeley MAST (arXiv:2503.13657, 7 çerçeve, 1.600+ iz, kappa=0.88) çoklu-ajan başarısızlıklarının %41-%86+ olduğunu ve ~%68'inin sistem tasarımı (~%44,2) + doğrulama eksikliklerinden (~%23,5) kaynaklandığını göstermiştir. Chroma Context Rot (2025, 18 model) uzun bağlamda performans düşüşünü kanıtlamıştır. v1'deki doğrusal 8 aşamalı çekirdek FSM (`S0`->`S8_READY_FOR_ADVISOR`) 2209-A şelalesini çekirdeğe gömdüğü için döngüsel PRISMA derlemesi ve hakem revizyonlu dergi makaleleriyle çelişir.",
+      "decision_tr": "Katman 1 (`src/research_intel/`, sıfır LLM) tüm deterministik veri/doğrulama mantığını yürütür; Katman 2 (Claude Code / Codex / Antigravity) akıl yürütme ve sentezi üstlenir. LangGraph, CrewAI, AutoGen/AG2, Microsoft Agent Framework (doğrulanmış Python & .NET SDK), OpenAI Agents SDK, Temporal ve Prefect Faz 1'den dışlanır. Çekirdek (`state/workflow.json`) doğrusal olmayan 5 alan-bağımsız Yetenek Kapısı izler: `CG1_WORKSPACE_VALID`, `CG2_SOURCES_VERIFIED`, `CG3_EVIDENCE_LINKED`, `CG4_CLAIMS_AUDITED`, `CG5_PACK_VALIDATED`; iş akışı aşamalarını her Domain Pack kendi bildirir (`pack_stage`).",
+      "alternatives_rejected": [
+        {"option": "Doğrusal 8 aşamalı çekirdek FSM (S0->S8_READY_FOR_ADVISOR)", "reason_tr": "Çekirdeği 2209-A şelalesine kilitler ve döngüsel PRISMA/IMRaD akışlarını bozar."},
+        {"option": "LangGraph / CrewAI / MAF Python orkestratörü", "reason_tr": "Çifte orkestrasyon, ikinci API maliyeti ve host sandbox/HITL kırılması doğurur."}
+      ],
+      "consequences": {
+        "positive_tr": ["3 hostta %100 taşınabilirlik ve sıfır satıcı kilidi", "Hem doğrusal fon hem döngüsel derleme/makale desteği", "L1 testlerde $0 maliyet ve <30 sn hız"],
+        "negative_tr": ["Headless toplu LLM akışları koşullu Faz 3'e bırakılır"]
+      },
+      "reversal_triggers_tr": [
+        "Faz 3'te etkileşimsiz toplu LLM taraması tetiklenirse Katman 1 çekirdeğinin üstüne opsiyonel PydanticAI + Prefect 3.0 eklenir."
+      ],
+      "evidence_refs": ["arXiv:2503.13657", "https://research.trychroma.com/context-rot", "https://www.anthropic.com/engineering/building-effective-agents"]
+    },
+    {
+      "id": "ADR-002",
+      "title": "Two-Repo Split & Decoupled Engine Package (`tubitak-2209a-kit` LTS vs. New `research-intel` Engine & Clean Workspaces)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-05", "C-06"],
+      "context_tr": "Mevcut `tubitak-2209a-kit` deposu `[tool.uv] package = false` (pyproject.toml:22-23) nedeniyle motor kodu, 25 skill ve proje verisini aynı kökte iç içe tutmakta; 14 araç `sys.path.insert` yaması ve 4'lü kod tekrarı taşımaktadır. Aynı repo içinde yıkıcı yeniden düzenleme mevcut 2209-A kullanıcılarını riske atar.",
+      "decision_tr": "İki-depolu ayrım uygulanır: (1) mevcut `tubitak-2209a-kit` Faz 0 hotfix (`v0.1.1`) sonrası güvenilir `v0.1-tubitak-2026` LTS dalında dondurulur; (2) yeni temiz bağımsız **`research-intel`** deposunda kurulabilir MIT paketi (`src/research_intel/`, CLI `ri`), `rules/`, 12 kanonik skill ve `packs/tubitak-2209a/` geliştirilir; (3) kullanıcı projeleri `ri init --pack <id>` ile ayrı temiz Git depoları olarak açılır.",
+      "alternatives_rejected": [
+        {"option": "Mevcut repo içinde yerinde yıkıcı yeniden düzenleme", "reason_tr": "Aktif 2209-A kullanıcılarını kırar ve eski Git kalıntılarını yeni motora taşır."},
+        {"option": "`package = false` monolitik şablon klonlamasını sürdürmek", "reason_tr": "Çoklu proje yönetimini ve 4'lü kod tekrarının temizlenmesini engeller."}
+      ],
+      "consequences": {
+        "positive_tr": ["Sıfır kesintili LTS desteği ve tertemiz yeni motor deposu", "Tek makinede sınırsız ayrı araştırma projesi", "4'lü kod tekrarı ve sys.path yamalarının tamamen silinmesi"],
+        "negative_tr": ["Geçiş süresince LTS dalının yalnızca kritik hotfix için korunması gerekir"]
+      },
+      "reversal_triggers_tr": [
+        "2026 çağrı dönemi tamamlanıp kullanıcılar `ri migrate-legacy` ile `research-intel`'e geçtiğinde `tubitak-2209a-kit` salt-okunur arşivlenir."
+      ],
+      "evidence_refs": ["pyproject.toml:22-23", "tools/config.py:22", "01-repo-audit", "05-verification-audit:C-06"]
+    },
+    {
+      "id": "ADR-003",
+      "title": "Declarative Domain Pack Architecture (`packs/<id>/`, Pack-Defined Workflows) & Language-Parameterized Core (`locale: \"tr\" | \"en\"`)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-02", "BUG-05", "BUG-07", "turkish_core_lockin"],
+      "context_tr": "Mevcut 66 varlığın 18'i 2209-A'ya özgüdür; çekirdeğe T07 etiketleri, Türkçe yazım sabitleri ve kişisel kalıntılar (`KL Body`, `N>=450`, `site`) sızmıştır; BUG-07 sabit bölüm numarası yüzünden 4 çift alakasız bölümü karşılaştırmaktadır. Türkçe-kilitli bir çekirdek uluslararası İngilizce makale ve derleme kullanıcılarını engeller.",
+      "decision_tr": "Kurum/çıktı-türü kuralları ve iş akışı aşamaları (`pack_stage` grafı) bildirimci `packs/<pack-id>/` paketlerine (`pack.json`, `rules/`, `templates/`, `skills/`, `checklists/`, `validators/`) taşınır. `packs/tubitak-2209a/` Pack #1 olarak Faz 1'de (`scoping -> discovery -> proposal -> tybs_check -> advisor_review -> execution -> final_report`, `section_equivalence_map` ile BUG-07, `Başlık` marka taramasıyla BUG-05); `literature-review`, `journal-article`, `thesis`, `grant-proposal` Faz 2'de teslim edilir. `workspace.json:locale` (`tr`|`en`) çekirdek kurallarını `rules/writing-{tr,en}.json` ve `references/style-{tr,en}.md` üzerinden parametreler.",
+      "alternatives_rejected": [
+        {"option": "Türkçe-kilitli çekirdek", "reason_tr": "Uluslararası İngilizce makale ve derleme kullanımını dışlar."},
+        {"option": "Araştırma türü başına ayrı fork repo", "reason_tr": "Hata düzeltmelerini N depoya bölerek bakım sürüklenmesi yaratır."}
+      ],
+      "consequences": {
+        "positive_tr": ["Tek çekirdekle TR ve EN, doğrusal ve döngüsel araştırma türleri", "Bölüm numaralama sapmalarının (BUG-07) manifestle kalıcı çözümü"],
+        "negative_tr": ["Çift dilli çekirdek kurallarının (`writing-tr.json`, `writing-en.json`) paralel test edilmesi gerekir"]
+      },
+      "reversal_triggers_tr": [
+        "Yeni diller gerekirse yalnızca `rules/writing-<lang>.json` eklenir; mimari değişmez."
+      ],
+      "evidence_refs": ["01-repo-audit", "04-evidence-knowledge", "05-verification-audit:REPO-08,REPO-10"]
+    },
+    {
+      "id": "ADR-004",
+      "title": "Canonical `AGENTS.md` + Thin `CLAUDE.md`, Global-Default Skill Distribution (`--global` / Opt-In `--local`), & Engine CI Mirror (Zero Symlinks)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-01", "workspace_skill_duplication"],
+      "context_tr": "Antigravity ve Codex hem global (`~/.agents/skills/`) hem proje `.agents/skills/` kökünü okurken, Claude Code `.agents/` altını hiç okumaz (yalnız `~/.claude/skills/` ve `.claude/skills/`) ve `CLAUDE.local.md` eklendiğinde `AGENTS.md` yedeğini sessizce durdurur. Windows'ta `core.symlinks=false` committed symlink'leri kırar. Her kullanıcı projesine 25+ skill'in iki kopyasını koymak araştırma repolarını kirletir.",
+      "decision_tr": "Kök talimatlarda `AGENTS.md` (<=200 satır, <=16 KB) + yalnız `@AGENTS.md` içeren ince `CLAUDE.md` (sıfır symlink) zorunludur. Kullanıcı çalışma alanları için varsayılan dağıtım **`ri install-skills --global`** olur: 12 düz skill `~/.agents/skills/` + fiziksel ayna `~/.claude/skills/` altına kurulur -> kullanıcı projeleri **0 kopya motor skill'i** ile temiz kalır. Kendine yeten ekip depoları için opsiyonel **`ri sync-adapters --local`** sunulur. Motor deposu (`research-intel`) `.agents/skills/` kanonik ↔ `.claude/skills/` CI-kapılı fiziksel ayna (`CI-G1`..`CI-G8`, sıfır symlink) tutar.",
+      "alternatives_rejected": [
+        {"option": "Her kullanıcı projesine zorunlu yerel skill kopyalama", "reason_tr": "Kullanıcı araştırma Git deposunu motor kopyalarıyla kirletir ve sürüm sürüklenmesi yaratır."},
+        {"option": "Git symlink kullanımı", "reason_tr": "Windows 11 varsayılan Git klonlarında ve Claude Code Edit/Write altında kırılır."}
+      ],
+      "consequences": {
+        "positive_tr": ["Temiz kullanıcı proje repoları (0 kopya skill)", "Tek komutlu global motor güncellemesi ve 3 hostta %100 deterministik çalışma"],
+        "negative_tr": ["Global kurulum yapmamış ekip üyelerinin `ri install-skills --global` çalıştırması veya ekip reposunda `--local` açması gerekir"]
+      },
+      "reversal_triggers_tr": [
+        "Claude Code `~/.agents/skills/` ve `.agents/skills/` keşfini yerel desteklediğinde `~/.claude/skills/` ve `.claude/skills/` fiziksel aynaları kaldırılır."
+      ],
+      "evidence_refs": ["https://code.claude.com/docs/en/memory.md", "https://code.claude.com/docs/en/skills.md", "https://antigravity.google/docs/customization-discovery.md", "https://learn.chatgpt.com/docs/build-skills.md"]
+    },
+    {
+      "id": "ADR-005",
+      "title": "12 Consolidated Focused Lifecycle Skills (9 Core + 3 Pack #1, Progressive Disclosure) & Strict 5-Field Frontmatter Intersection",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-02", "C-03", "AGY-07"],
+      "context_tr": "Mevcut 25 skill hiç `references/` kademeli açıklaması kullanmaz. Codex CLI v0.176.0+ `description` alanını varsayılan gizler (`omit_skill_descriptions = true`, %2 bağlam bütçesi). Antigravity `.agents/skills/` altını yalnız 1 düzey tarar, 24.000 baytta kırpar ve `skills.json` filtrelerinde yerel/çevrimiçi wildcard çelişkisi vardır (AGY-07). Claude Code'un 14 uzantı alanı ve uyumsuz `allowed-tools` adları diğer hostlarda kırılır veya yok sayılır.",
+      "decision_tr": "25 eski skill **12 odaklı yaşam döngüsü skill'ine** birleştirilir — **9 Çekirdek:** `init-research-workspace`, `design-research-study`, `discover-academic-sources`, `verify-academic-sources`, `extract-paper-evidence`, `synthesize-literature-claims`, `analyze-and-visualize-data`, `write-and-publish-manuscript`, `audit-and-review-research`; **3 Pack #1 (`tubitak-2209a`):** `tubitak-2209a-prepare-proposal`, `tubitak-2209a-prepare-final-report`, `tubitak-2209a-sync-call-rules`. Her biri 1-düzey düz, `SKILL.md` <=500 satır & <=24 KB + `references/*.md` kademeli yüklemeli ve yalnızca 5 güvenli frontmatter alanıyla (`name`, `description`, `license`, `compatibility`, `metadata`) sınırlıdır. `allowed-tools`, `context: fork`, `!` enjeksiyonu, `${CLAUDE_*}` ve manifest wildcard/regex (`AGY-07`) CI'da (`CI-G3`/`CI-G4`) engellenir.",
+      "alternatives_rejected": [
+        {"option": "25 parçalı eski skill sayısını korumak", "reason_tr": "Codex v0.176+ ad-bazlı yönlendirmede çakışma/gürültü ve iki kat bakım maliyeti üretir."},
+        {"option": "İç içe `packs/` skill yolları veya Claude uzantı alanları", "reason_tr": "Antigravity'de sessizce atlanır; Codex ve standart doğrulayıcılarda kırılır."}
+      ],
+      "consequences": {
+        "positive_tr": ["%52 daha az skill bakım yüzeyi, yüksek tetikleme kesinliği, sıfır gövde kırpma"],
+        "negative_tr": ["Mevcut 25 skill içeriğinin 12 skill + `references/*.md` altına kayıpsız birleştirilmesi gerekir"]
+      },
+      "reversal_triggers_tr": [
+        "Tek bir skill'in kapsamı iki bağımsız uzmanlığa ayrışıp 24 KB sınırını zorladığında yeni bir odaklı skill ayrılabilir."
+      ],
+      "evidence_refs": ["https://agentskills.io/specification.md", "https://antigravity.google/docs/skills.md", "https://learn.chatgpt.com/docs/build-skills.md", "https://code.claude.com/docs/en/skills.md", "05-verification-audit:AGY-07"]
+    },
+    {
+      "id": "ADR-006",
+      "title": "CLI-First Tool Surface (`ri <cmd> --json`, PowerShell 5.1 `--input`/`stdin`) in Phases 1–2; Trigger-Gated Phase 3 Thin MCP `2026-07-28`; A2A Permanently Rejected",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-07", "GAP-01", "powershell_5_1_utf8_safety"],
+      "context_tr": "MCP 2026-07-28 durumsuz `_meta`, `server/discover` ve Form+URL Elicitation getirip Roots/Sampling/Logging'i DEPRECATED ilan etmiştir; ancak yerel `stdio` sunucusu protokol düzeyinde sandbox sağlamaz (tam kullanıcı OS yetkisi, `~/.ssh`, `.env`, ağ çıkışı). Üç host 3 farklı MCP config şeması ister. Windows PowerShell 5.1 ham CLI JSON argümanlarında tırnak yutmaktadır (`init_project.py:79-83`). A2A v1.0.0 uzak kurumlar-arası opak ajanlar içindir.",
+      "decision_tr": "Faz 1–2 %100 CLI-First (`uv run ri <cmd> --json`) ile çalışır; yapısal girdi alan tüm komutlar PowerShell 5.1 UTF-8 güvenliği için `--input <dosya>` ve `stdin` kabul eder. Faz 3'te yalnızca tetikleyici (kabuksuz istemci, uzak OAuth 2.1 Streamable HTTP veya Antigravity MCP Apps `ui://`) doğduğunda 3–5 kaba taneli araçlık ince `src/research_intel/mcp_server.py` (MCP 2026-07-28) eklenir. A2A v1.0.0 kalıcı olarak reddedilir.",
+      "alternatives_rejected": [
+        {"option": "Faz 1 MCP-Only yüzey", "reason_tr": "3 ayrı MCP config bakımı, Windows spawn/kapatma yarışları ve yerel stdio sandbox yokluğu."},
+        {"option": "A2A v1.0.0 protokolü", "reason_tr": "Yerel-öncelikli Research Intelligence OS için kalıcı OVERKILL/YAGNI."}
+      ],
+      "consequences": {
+        "positive_tr": ["0 başlangıç şema token'ı, host terminal sandbox uyumu, PowerShell 5.1 UTF-8 kararlılığı"],
+        "negative_tr": ["Kabuksuz web-only istemciler Faz 3'e kadar kapsam dışıdır"]
+      },
+      "reversal_triggers_tr": [
+        "Kabuksuz masaüstü/web istemci veya Antigravity MCP Apps `ui://` talebi kesinleştiğinde Faz 3 ince MCP adaptörü açılır."
+      ],
+      "evidence_refs": ["https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security.md", "https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture.md", "https://a2a-protocol.org/llms.txt"]
+    },
+    {
+      "id": "ADR-007",
+      "title": "Phase 2 Optional Three-Target Role Compiler (`specs/roles/*.yaml` -> `.claude/agents/*.md`, `.agents/agents/*.md`, `.codex/agents/*.toml`)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-04", "phase_1_lean_mvp"],
+      "context_tr": "Üç platformun alt-ajan dosyaları uyumsuzdur (Claude `.claude/agents/*.md`, Antigravity `.agents/agents/*.md` [yanlış araç adı takılma riski], Codex `.codex/agents/*.toml` [üst sandbox/MCP mirası]). 2-3 haftalık Faz 1 Yalın MVP'de 3-hedefli derleyici zorunlu değildir; Katman B `ri audit prepare-entailment` taze standart host alt-ajanı/oturumu ile derleyicisiz çalışır.",
+      "decision_tr": "3-hedefli rol derleyicisi (`specs/roles/*.yaml` -> `.claude/agents/*.md`, `.agents/agents/*.md` [yerel araç izin listesi kontrollü], `.codex/agents/*.toml`) ve `CI-G7` kapısı **Faz 2'de opsiyonel yetenek** olarak geliştirilir. Faz 1 çekirdeği derlenmiş rol dosyaları olmadan sıralı/standart izole oturumla eksiksiz çalışır.",
+      "alternatives_rejected": [
+        {"option": "Faz 1 MVP'de zorunlu 3-hedefli rol derleyici", "reason_tr": "2-3 haftalık yalın MVP teslimatına gereksiz karmaşıklık ekler."},
+        {"option": "Yalnız 2-hedefli (Antigravity hariç) derleyici", "reason_tr": "Antigravity'nin doğrulanmış `.agents/agents/*.md` desteğini dışlar (C-04)."}
+      ],
+      "consequences": {
+        "positive_tr": ["Hızlı ve yalın Faz 1 çıkışı", "Faz 2'de 3 hostta tek kaynaklı rol otomasyonu"],
+        "negative_tr": ["Faz 1'de izole doğrulama çağrısı skill yönergesiyle standart host alt-ajanına güvenir"]
+      },
+      "reversal_triggers_tr": [
+        "Üç platform ortak açık alt-ajan manifest standardında birleşirse derleyici tek standart hedefe indirgenir."
+      ],
+      "evidence_refs": ["https://code.claude.com/docs/en/sub-agents.md", "https://antigravity.google/docs/subagents.md", "https://learn.chatgpt.com/docs/agent-configuration/subagents.md", "05-verification-audit:C-04"]
+    },
+    {
+      "id": "ADR-008",
+      "title": "Lean File-First Canonical Store (CSL-JSON + CESA JSONL + Flat PROV-O) + Phased Search (In-Memory F1 -> SQLite+FTS5 F2 -> Opt-In `sqlite-vec`)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-05", "C-09", "phase_1_index_simplicity"],
+      "context_tr": "Mevcut `literature-matrix.xlsx` ikili formatta olduğundan Git diff/merge imkânsızdır; `references.json` CSL-JSON uyumlu değildir. İlk 3-6 aydaki tipik projeler 20-300 kaynak içerdiğinden Faz 1'de ayrı SQLite+FTS5 senkronizasyon katmanı ve her provenance satırında JSON-LD `@context` tekrarı gereksiz karmaşıklık oluşturur.",
+      "decision_tr": "Kanonik Git-izlenen dosyalar: `workspace.json` (`locale`), `state/workflow.json` (`capability_gates` + `pack_stage`), `sources/catalog.json` (CSL-JSON + doğrulama/retraction/VoR/tier), `knowledge/evidence.jsonl`, `knowledge/claims.jsonl`, `knowledge/synthesis/` ve **düz PROV-O uyumlu `logs/provenance.jsonl`** (zorunlu JSON-LD `@context` yok; opsiyonel `ri export prov-jsonld`). Arama aşamalıdır: Faz 1 bellek-içi Python Türkçe `İ/i/I/ı` katlamalı arama (`<5 ms` / `<500` kaynak) -> Faz 2 atılabilir `.research/index.db` SQLite+FTS5 (`>500` kaynak) -> Faz 2B/3 opt-in `--extra semantic` `sqlite-vec` (`>2.000` belge / TR<->EN boşluğu).",
+      "alternatives_rejected": [
+        {"option": "Faz 1'de zorunlu SQLite+FTS5 ve her satırda JSON-LD `@context`", "reason_tr": "<500 kaynaklı projelerde gereksiz indeks senkronizasyon borcu ve dosya şişkinliği üretir."},
+        {"option": "İkili XLSX kanonik depo veya Faz 1 Chroma/LanceDB", "reason_tr": "Git diff'i kırar veya Windows CPU'ya 1-2 GB model yükü bindirir."}
+      ],
+      "consequences": {
+        "positive_tr": ["Sıfır satıcı kilidi, temiz Git diff, <5 ms sıfır-bakım Faz 1 araması, temiz Faz 2 ölçekleme"],
+        "negative_tr": [">500 kaynaklı kütüphaneler Faz 2 SQLite+FTS5 indeksini bekler"]
+      },
+      "reversal_triggers_tr": [
+        "Tipik kullanıcı kütüphanesi 500 kaynağı aştığında SQLite+FTS5 (`ri index rebuild`) varsayılan açılır; >2.000 belgede `--extra semantic` (`sqlite-vec`) devreye girer."
+      ],
+      "evidence_refs": ["https://github.com/citation-style-language/schema", "https://www.w3.org/TR/prov-o/", "https://www.sqlite.org/fts5.html", "https://github.com/asg017/sqlite-vec"]
+    },
+    {
+      "id": "ADR-009",
+      "title": "Two-Layer Verification & Tiered Evidence Model (`RETRACTED`/`UNVERIFIED` Exit 4 + `L1`/`L2`/`L3` + Isolated Layer B Entailment)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-10", "BUG-01", "BUG-03", "paywalled_and_print_sources"],
+      "context_tr": "OpenScholar (Nature Şub 2026) ham LLM'lerde %78-%90 atıf halüsinasyonu raporlar; mevcut repoda BUG-01 (hem TÜBİTAK hem APA'da %100 ölü DOI denetimi) ve BUG-03 (ağ hatasını CONFLICT sayma) mevcuttur. Gerçek akademik çalışmalarda paywall makaleler, basılı kitaplar, mevzuat standartları ve PDF bekleyen YÖK tezleri sıkça kullanılır; bunları tamamen engellemek gerçekçi değildir ama tam metin kanıtıyla karıştırmak da bilimsel hatadır.",
+      "decision_tr": "Katman A fail-closed: `RETRACTED_BLOCKED` (yalnız meta-araştırma `--allow-retracted-as-subject` hariç) ve `UNVERIFIED_BLOCKED` daima çıkış `4` ile bloklanır; ağ hatası `NETWORK_UNAVAILABLE` ayrılır (BUG-03); çift-biçimli DOI kapısı zorlanır (BUG-01). Doğrulanmış gerçek kaynaklar 3 şeffaf kademeye ayrılır: **`L1_FULLTEXT_SPAN`** (JATS/PDF çıpalı birebir alıntı), **`L2_ABSTRACT_ONLY`** (doğrulanmış DOI + yalnız özet, aşırı iddia korumalı), **`L3_METADATA_CITED`** (paywall makale, kitap, standart veya PDF bekleyen YÖK tezi; kullanıcı onaylı, `L1` ile asla karıştırılmaz). Katman B izole host alt-ajanı (`ri audit prepare-entailment` / `record-entailment`) kademe sınırlarıyla çifte orkestrasyonsuz çalışır.",
+      "alternatives_rejected": [
+        {"option": "Yalnız tam-metin PDF kabul eden tek kademeli kapı", "reason_tr": "Gerçek akademik çalışmalardaki basılı kitap, standart ve paywall kaynakları bloklar."},
+        {"option": "Kademesiz düz 'doğrulandı' etiketi", "reason_tr": "Özet veya künye düzeyindeki kaynağın tam metin bulgusu gibi abartılmasına yol açar."}
+      ],
+      "consequences": {
+        "positive_tr": ["Sıfır sahte/retracted sızıntısı + gerçekçi akademik kapsama + tam kademe şeffaflığı"],
+        "negative_tr": ["Katman B'nin L2/L3 kaynaklarda kesinlik ve genelleme sınırını titizlikle denetlemesi gerekir"]
+      },
+      "reversal_triggers_tr": [
+        "Faz 3'te çevrimdışı/CI headless entailment gerekirse opsiyonel yerel NLI veya PydanticAI koşucusu eklenir."
+      ],
+      "evidence_refs": ["https://arxiv.org/abs/2411.14199", "https://arxiv.org/abs/2305.14627", "05-verification-audit:REPO-04,REPO-06,C-10"]
+    },
+    {
+      "id": "ADR-010",
+      "title": "Zero-Key Day-1 Academic Discovery (Phase 1) & Phase 2 Turkish Ecosystem + Semantic Scholar Policy",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["EXT-03", "EXT-06", "BUG-02", "zero_key_day1_onboarding"],
+      "context_tr": "2026 OpenAlex politikası anahtarsız kullanımı ~$0,10/gün ile sınırladı (ücretsiz anahtar ~$1,01/gün, tekil lookup $0, veri CC0); BUG-02 anahtarı önbelleğe ve stderr'e sızdırıp cache hash'ini kırıyor. Unpaywall `/v2/search` 18 Eyl 2026'da `410 Gone` oldu ve ücretsiz 6 aylık veritabanı anlık görüntüleri emekliye ayrıldı (EXT-03). Retraction Watch GitLab deposu günlük açık kamusal CSV sunar ancak bağımsız `CC BY 4.0` LICENSE dosyası içermez (EXT-06). İlk gün zorunlu API anahtarı kurulum sürtünmesi doğurur.",
+      "decision_tr": "Faz 1 **Zero-Key Day-1**: Crossref Polite (`mailto=`) + Europe PMC (JATS XML) + arXiv (1 req/3 sn, VoR zorunlu, no-mirroring) + Offline Retraction Watch CSV (Crossref & Retraction Watch/CSI atıflı açık kamusal kaynak — EXT-06) + opsiyonel ücretsiz OpenAlex anahtarı (`SecretStr` + `sanitize_url()` + Bearer — BUG-02 tam çözümü). Faz 2: TR Dizin (>=2 sn hız limiti + circuit breaker + CSV/XLS import), DergiPark (OpenAlex/Crossref/TR Dizin/Harman + dergi OAI-PMH v2.0, HTML scraping YASAK), YÖK Tez (kesin HITL; CAPTCHA/scraping YASAK), Semantic Scholar (`batch`) ve Zotero/Obsidian/Pandoc uyumu.",
+      "alternatives_rejected": [
+        {"option": "İlk gün zorunlu OpenAlex + S2 + NCBI anahtar duvarı", "reason_tr": "Öğrenci ve akademisyenlerde ilk 5 dakika terk oranını yükseltir."},
+        {"option": "YÖK Tez / DergiPark HTML scraping", "reason_tr": "WAF/CAPTCHA karşısında kırılgan, kullanım koşullarına ve etik sınırlara aykırı."}
+      ],
+      "consequences": {
+        "positive_tr": ["Tek anahtar almadan 1. günden çalışan keşif/doğrulama, sıfır anahtar sızıntısı, Faz 2'de tam TR ve Zotero/Pandoc entegrasyonu"],
+        "negative_tr": ["Faz 1'de TR Dizin/YÖK kayıtları yerel RIS/BibTeX/PDF import ile alınır; Faz 2'de otomatik bağlayıcılar açılır"]
+      },
+      "reversal_triggers_tr": [
+        "YÖK veya DergiPark resmî genel arama API'si yayımlarsa yeni keşif adaptörü eklenir."
+      ],
+      "evidence_refs": ["https://openalex.org/pricing", "https://unpaywall.org/products/api", "https://gitlab.com/crossref/retraction-watch-data", "https://development.trdizin.gov.tr/", "05-verification-audit:EXT-03,EXT-06,REPO-05"]
+    },
+    {
+      "id": "ADR-011",
+      "title": "MIT-Clean Python `>=3.11` (3.14-Compatible) Document Ingestion Pipeline (Phase 1 Lightweight -> Phase 2 `--extra parse` Docling ONNX)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-08", "C-09", "EXT-05", "python_3_14_core_compat"],
+      "context_tr": "Mevcut geliştirici ortamı Python 3.14.7'dir. Lisans denetimi `PyMuPDF`'ün GNU AGPL-3.0, `Marker` ağırlıklarının Modified Open RAIL-M ve `MinerU`'nun non-OSI ticari koşullu MinerU Open Source License (>100M MAU / >$20M/ay gelir + zorunlu çevrimiçi atıf + otomatik fesih, EXT-05) olduğunu doğrulamıştır. Tüm çekirdeği `<3.14` ile kilitlemek yalnızca opsiyonel Docling ONNX yüzünden Python 3.14 kullanıcılarını dışlar.",
+      "decision_tr": "Çekirdek paket **`requires-python = '>=3.11'`** ile Python 3.14'te doğrudan çalışır. Faz 1 ayrıştırma hattı: Tier 0 JATS XML -> Tier 1 `pypdfium2` (Apache-2.0) + `pdfplumber` (MIT). Faz 2 opsiyonel **`--extra parse`**: IBM Docling ONNX (`docling[onnxruntime]`, MIT; `<3.14` wheel kısıtı YALNIZ `--extra parse` ortam işaretçisi/dokümanına kapsamlandırılır). `PyMuPDF` (AGPL-3.0) ve `MinerU` (non-OSI ticari koşullu — EXT-05) çekirdekten kalıcı olarak dışlanır.",
+      "alternatives_rejected": [
+        {"option": "Çekirdeği `<3.14` ile kilitlemek", "reason_tr": "Python 3.14 kullanıcılarını gereksiz yere bloklar."},
+        {"option": "PyMuPDF veya MinerU kullanımı", "reason_tr": "AGPL-3.0 / ticari koşullu lisans hijyenini bozar."}
+      ],
+      "consequences": {
+        "positive_tr": ["%100 MIT/Apache-2.0 çekirdek, Python 3.14 uyumu, hafif Faz 1 kurulumu"],
+        "negative_tr": ["Karmaşık çok-sütun/tablo PDF'lerde Docling yapısal çıkarımı Faz 2 `--extra parse` ile gelir"]
+      },
+      "reversal_triggers_tr": [
+        "Docling ve onnxruntime Python 3.14 Windows wheel'ları CI'da doğrulandığında `--extra parse` üzerindeki `<3.14` kısıtı kaldırılır."
+      ],
+      "evidence_refs": ["https://github.com/docling-project/docling", "https://github.com/opendatalab/MinerU/blob/master/LICENSE.md", "https://github.com/pymupdf/PyMuPDF", "05-verification-audit:EXT-04,EXT-05,C-08,C-09"]
+    },
+    {
+      "id": "ADR-012",
+      "title": "Dual Privacy/Audit Split (Git-Tracked Scrubbed Flat PROV-O `logs/provenance.jsonl` vs. Git-Ignored `.research/`)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["C-11", "GAP-01", "BUG-02"],
+      "context_tr": "Mevcut `.gitignore` `logs/ai-use-log.md`'yi dışlayarak ÜYZ geçmişini Git'ten koparırken, BUG-02 API anahtarını önbelleğe ve stderr'e sızdırır. Hem 6698 KVKK + gizli anahtar koruması hem de çok-biçimli AI beyanı otomasyonu birlikte sağlanmalıdır.",
+      "decision_tr": "İki akış ayrılır: (1) Git-izlenen, gizlilik-temiz düz PROV-O uyumlu **`logs/provenance.jsonl`** (yalnız ID, SHA-256, etkinlik, araç/model sürümü, zaman damgası; zorunlu JSON-LD `@context` yok; ham prompt/API anahtarı/PII Pydantic scrubber ile reddedilir; **`ri export ai-disclosure --format tubitak-uyz|ieee|elsevier|generic`** ve opsiyonel **`ri export prov-jsonld`**); (2) Git-dışı `.research/{cache,entailment,traces,tmp}/`, `data/raw/` ve varsayılan `sources/pdfs/` (`.research/cache/` dahil `sanitize_url()` ile anahtarsız).",
+      "alternatives_rejected": [
+        {"option": "Ham sohbet izlerini Git'e koymak", "reason_tr": "KVKK kişisel verisi ve API anahtarı sızıntısı doğurur."},
+        {"option": "Her provenance satırında zorunlu JSON-LD `@context`", "reason_tr": "Dosya okunurluğunu ve boyutunu gereksiz şişirir; isteğe bağlı export temizdir."}
+      ],
+      "consequences": {
+        "positive_tr": ["Tek depoda hem tam bilimsel soy ağacı hem sıfır KVKK/anahtar sızıntısı; 4 kurum/dergi AI beyan biçimi"],
+        "negative_tr": ["Tüm CLI yazıcıları ProvenanceEvent scrubber sözleşmesine uymalıdır"]
+      },
+      "reversal_triggers_tr": [
+        "Harici RDF/PROV-O graf arşivine aktarım gerektiğinde `ri export prov-jsonld` kullanılır; kanonik format yalın kalır."
+      ],
+      "evidence_refs": ["05-verification-audit:C-11,GAP-01,REPO-05", "https://www.w3.org/TR/prov-o/"]
+    },
+    {
+      "id": "ADR-013",
+      "title": "Pragmatic Phased Evaluation Pyramid (Phase 1 Pure-`pytest` L1 + Deterministic Adversarial -> Phase 2 Promptfoo L2 + 3-Host Parity + Inspect AI L3)",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["EXT-22", "phase_1_eval_pragmatism"],
+      "context_tr": "Mevcut 193 test BUG-01, API ayrıştırıcıları, PDF yolu ve sample_report'u kaçırmıştır. Anthropic Demystifying Evals (Ocak 2026), tau-bench (`pass^k`), DeepResearch Bench ve AstaBench çok-turlu değerlendirmeyi öne çıkarır (EXT-22 gereği OpenAI Evals/Promptfoo iddiasına dayanılmaz). Ancak 2-3 haftalık Faz 1 Yalın MVP'de Promptfoo + Inspect AI altyapısını zorunlu tutmak gereksiz erken yüktür; kritik güvenlik kapıları saf `pytest` ile %100 deterministik test edilebilir.",
+      "decision_tr": "**Faz 1 (sıfır harici eval çerçevesi, <30 sn, $0):** L1 `pytest` + Pydantic v2 + `respx`/VCR.py + `CI-G1..G6,G8` (`pass^1=1.00`) VE **pure-`pytest` Deterministik Adversarial Paketi** (uydurma DOI, retracted, Preprint-VoR, sentetik sızıntı, API anahtarı sızıntısı, pack kural ihlali, PDF prompt-injection zarf testi — %100 yakalama). **Faz 2:** **Promptfoo** semantik L2 (claim overreach, attribution drift, canlı prompt injection >=%95 yakalama, %0 kritik bypass) + **3-Host Parite Protokolü** (Claude Code / Codex / Antigravity) + **Inspect AI L3** (`pass@3` vs `pass^3 >= 0.90`, Citation Precision >=%95, Recall >=%90, Hallucination <=%2, MAST <%5, çapraz-aile insan-kalibre kappa >=0.80).",
+      "alternatives_rejected": [
+        {"option": "Faz 1 MVP'de Promptfoo + Inspect AI zorunluluğu", "reason_tr": "Solo/küçük ekip için 2-3 haftalık MVP odağını dağıtır."},
+        {"option": "Yalnız happy-path birim testleri", "reason_tr": "BUG-01/BUG-02 gibi güvenlik ve doğruluk açıklarını kaçırır."}
+      ],
+      "consequences": {
+        "positive_tr": ["Faz 1'de sıfır ek altyapıyla sert deterministik güvenlik kapısı; Faz 2'de tam semantik ve 3-host parite garantisi"],
+        "negative_tr": ["Otomatik semantik overreach/drift regresyonu Faz 2'de devreye girer"]
+      },
+      "reversal_triggers_tr": [
+        "Faz 1 sırasında semantik skill regresyonları sıklaşırsa Promptfoo L2 Faz 2A'nın ilk görevine çekilir."
+      ],
+      "evidence_refs": ["https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents", "https://arxiv.org/abs/2406.12045", "https://arxiv.org/abs/2506.11763", "https://arxiv.org/abs/2510.21652", "05-verification-audit:EXT-22"]
+    },
+    {
+      "id": "ADR-014",
+      "title": "Controlled Phased Evolution — Phase 0 LTS Hotfix (`tubitak-2209a-kit`) -> Phase 1 Lean Core MVP (`research-intel`) + `ri migrate-legacy` -> Phase 2 -> Trigger-Gated Phase 3",
+      "status": "Accepted",
+      "date": "2026-12-15",
+      "addresses": ["GAP-02", "BUG-01", "BUG-02", "BUG-03", "BUG-04", "BUG-05", "BUG-06", "BUG-07"],
+      "context_tr": "Mevcut `tubitak-2209a-kit` aktif kullanılabilen 193 testli bir kittir ancak BUG-01, BUG-02 ve ağırlaştırılmış BUG-07 derhal kapatılmalıdır. Solo geliştirici + AI ajanları için aşırı yüklü bir Faz 1 yerine 2-3 günlük acil LTS hotfix ardından 2-3 haftada gerçek kullanıcılarla sınanacak bir Yalın Çekirdek MVP en yüksek başarı olasılığını sunar.",
+      "decision_tr": "4 fazlı kontrollü evrim uygulanır: **Faz 0 (`tubitak-2209a-kit`, `v0.1.1` + `v0.1-tubitak-2026` LTS, 2-3 gün):** BUG-01..07 + `academic-research:32` ham `curl` + `docx_to_pdf.ps1` CRLF/timeout/`uv` + regresyon testleri -> LTS dondurma. **Faz 1 — Yalın Çekirdek MVP (`research-intel`, `v1.0.0`, 2-3 hafta):** `ri` CLI (`--input`/`stdin`), `ri init --pack`, `ri install-skills --global` (+ ops. `--local`), `ri migrate-legacy`, `CG1`–`CG5`, `packs/tubitak-2209a/` Pack #1, 12 odaklı skill, Zero-Key Day-1 + OpenAlex/Crossref/EPMC/arXiv/Offline RW + Kademeli Kanıt, JATS+`pypdfium2`+`pdfplumber` (Python `>=3.11`), yalın JSONL + bellek-içi arama, Katman B entailment köprüsü, L1+pure-`pytest` Adversarial. **Faz 2 (`v1.1.0`-`v1.2.0`):** Ek Pack'ler, TR Ekosistemi, S2 + Zotero/Obsidian/Pandoc, `--extra parse` Docling ONNX (`<3.14`), SQLite+FTS5 (`>500`) + `sqlite-vec`, 3-Hedefli Rol Derleyici, Agent Plugins v1.0.0 + `.claude-plugin/`, Promptfoo L2 + 3-Host Parite + Inspect AI L3. **Faz 3 (`v2.0.0`, Koşullu):** İnce MCP 2026-07-28 + MCP Apps `ui://` + headless PydanticAI+Prefect 3.0; A2A kalıcı red.",
+      "alternatives_rejected": [
+        {"option": "Aşırı yüklü monolitik Faz 1 (Docling + SQLite + Promptfoo + Inspect AI + 5 Pack tek seferde)", "reason_tr": "Solo/küçük ekipte çalışan ilk sürümü aylarca geciktirir."},
+        {"option": "Faz 0 hotfix'ini atlamak", "reason_tr": "Mevcut 2209-A kullanıcılarını kritik BUG-01/02/07 açıklarıyla bırakır."}
+      ],
+      "consequences": {
+        "positive_tr": ["2-3 günde güvenli LTS, 2-3 haftada gerçek kullanıcılarla sınanan yalın v1.0.0 MVP", "`ri migrate-legacy` ile sıfır veri kayıplı geçiş"],
+        "negative_tr": ["İleri özellikler (Docling, TR Dizin API, 3-hedefli rol derleyici, L3 Inspect AI) Faz 2'ye disiplinli biçimde ertelenir"]
+      },
+      "reversal_triggers_tr": [
+        "Faz 1'de `ri migrate-legacy` 193+ çekirdek senaryo paritesini sağlayamazsa `v0.1-tubitak-2026` LTS ek bir çağrı dönemi daha desteklenir."
+      ],
+      "evidence_refs": ["01-repo-audit", "05-verification-audit:GAP-02,REPO-04,REPO-05,REPO-10"]
+    }
+  ]
+}

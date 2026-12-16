@@ -1,0 +1,410 @@
+{
+  "schema_version": "2.0.0",
+  "contract_alignment": {
+    "system_name": "Research Intelligence Operating System (research-intel)",
+    "product_positioning": "Academic & Evidence-Based Research Intelligence Operating System (keşif -> doğrulama -> kanıt/analiz -> yazım; tubitak-2209a Pack #1)",
+    "team_and_user_scale": "Solo dev / küçük çekirdek ekip + AI ajanları; ilk 3-6 ay kullanıcıları: depo sahibi + akademisyenler ve TÜBİTAK 2209-A öğrencileri (Windows 11 CPU-first + macOS/Linux)",
+    "two_repo_split": {
+      "legacy_lts_repo": "tubitak-2209a-kit (Faz 0 v0.1.1 + v0.1-tubitak-2026 LTS dalı)",
+      "engine_repo": "research-intel (Faz 1 v1.0.0 yeni temiz bağımsız depo)"
+    },
+    "python_package": "src/research_intel/",
+    "cli_command": "ri",
+    "cli_invocation": "uv run ri <cmd> --json (PowerShell 5.1 UTF-8 güvenliği için --input <file> ve stdin JSON girişi)",
+    "requires_python": ">=3.11",
+    "python_314_compatibility": "Çekirdek paket Python 3.14 ile tam uyumludur; <3.14 wheel kısıtı yalnızca Faz 2 opsiyonel --extra parse (docling[onnxruntime]) eklentisine sınırlandırılmıştır.",
+    "core_license": "MIT-clean (Faz 1: JATS XML + pypdfium2 Apache-2.0 + pdfplumber MIT; Faz 2 opsiyonel --extra parse: docling[onnxruntime] MIT; PyMuPDF AGPL-3.0 ve MinerU ticari-maddeli lisans çekirdekten kalıcı dışlanır)",
+    "canonical_instructions": "AGENTS.md (<=200 lines, <=16 KB) + thin CLAUDE.md ('@AGENTS.md', zero symlinks)",
+    "skill_distribution_default": "ri install-skills --global (~/.agents/skills/ + fiziksel ayna ~/.claude/skills/, sıfır symlink -> kullanıcı araştırma depolarında 0 kopya motor skill'i); opsiyonel ri sync-adapters --local",
+    "engine_repo_skills_sync": ".agents/skills/<flat-name>/SKILL.md (kanonik) -> .claude/skills/<flat-name>/SKILL.md (CI-kapılı fiziksel ayna, sıfır symlink, CI-G1..CI-G8; CI-G7 rol derleyici Faz 2'de)",
+    "consolidated_skill_count": 12,
+    "consolidated_skills": {
+      "core": [
+        "init-research-workspace",
+        "design-research-study",
+        "discover-academic-sources",
+        "verify-academic-sources",
+        "extract-paper-evidence",
+        "synthesize-literature-claims",
+        "analyze-and-visualize-data",
+        "write-and-publish-manuscript",
+        "audit-and-review-research"
+      ],
+      "pack_tubitak_2209a": [
+        "tubitak-2209a-prepare-proposal",
+        "tubitak-2209a-prepare-final-report",
+        "tubitak-2209a-sync-call-rules"
+      ]
+    },
+    "core_capability_gates": [
+      "CG1_WORKSPACE_VALID",
+      "CG2_SOURCES_VERIFIED",
+      "CG3_EVIDENCE_LINKED",
+      "CG4_CLAIMS_AUDITED",
+      "CG5_PACK_VALIDATED"
+    ],
+    "pack_one": "packs/tubitak-2209a/",
+    "pack_one_workflow_stages": [
+      "scoping",
+      "discovery",
+      "proposal",
+      "tybs_check",
+      "advisor_review",
+      "execution",
+      "final_report"
+    ],
+    "supported_locales": ["tr", "en"],
+    "tiered_evidence_model": {
+      "fail_closed_blocked": ["RETRACTED_BLOCKED", "UNVERIFIED_BLOCKED"],
+      "fail_closed_exit_code": 4,
+      "meta_research_override": "--allow-retracted-as-subject",
+      "verified_tiers": ["L1_FULLTEXT_SPAN", "L2_ABSTRACT_ONLY", "L3_METADATA_CITED"]
+    },
+    "provenance_format": "logs/provenance.jsonl (yalın düz JSONL, W3C PROV-O 1-e-1 eşlemeli; zorunlu JSON-LD @context yok; opsiyonel ri export prov-jsonld; ri export ai-disclosure --format tubitak-uyz|ieee|elsevier|generic)",
+    "search_evolution": {
+      "phase_1": "Bellek-içi Python araması + Türkçe İ/i/I/ı katlama (<5 ms, <500 kaynak)",
+      "phase_2": "Türetilmiş .research/index.db SQLite+FTS5 (>500 kaynak)",
+      "phase_2b_3": "Opt-in --extra semantic sqlite-vec (>2.000 belge veya TR<->EN boşluğu)"
+    },
+    "role_compiler_phase_2_optional_targets": [
+      ".claude/agents/<role>.md",
+      ".agents/agents/<role>.md",
+      ".codex/agents/<role>.toml"
+    ],
+    "adrs_referenced": [
+      "ADR-001", "ADR-002", "ADR-003", "ADR-004", "ADR-005", "ADR-006", "ADR-007",
+      "ADR-008", "ADR-009", "ADR-010", "ADR-011", "ADR-012", "ADR-013", "ADR-014"
+    ]
+  },
+  "migration_strategy": {
+    "chosen_approach": "Two-Repo Controlled Phased Evolution (Phase 0 Hotfix + v0.1-tubitak-2026 LTS in tubitak-2209a-kit -> Phase 1 Lean Core MVP in new standalone research-intel repo + ri migrate-legacy Bridge)",
+    "adr": "ADR-014",
+    "rejected_approaches": [
+      {
+        "approach": "Big-Bang In-Place Rewrite",
+        "rationale": "194 regresyon testi, rules/2209a-2026.json madde eşlemesi ve T07 OOXML birikimini kaybetme riski; aktif 2026 kullanıcılarını BUG-01/BUG-02/BUG-07 ile baş başa bırakır."
+      },
+      {
+        "approach": "Patch-Only Incremental",
+        "rationale": "package=false, ROOT=parents[1], ikili literature-matrix.xlsx kanonik deposu, 5 kod tekrarı kümesi ve kullanıcı deposuna kopyalanan 25 skill yerinde yamalarla çözülemez."
+      }
+    ]
+  },
+  "phase_0_hotfixes": [
+    {
+      "priority": "P0",
+      "bug_id": "BUG-01",
+      "target": "tools/check_application.py:218-241",
+      "fix_summary": "_doi_check() APA parantezli '({year}' bölmesinden kurtarılır; kayıtlar (fold(cite_key), year) veya başlık çekirdeğiyle hem TÜBİTAK hem APA biçimli kaynakça satırlarına eşlenip DOI varlığı denetlenir.",
+      "required_regression_tests": [
+        "tests/test_check_application.py::test_doi_missing_flagged_in_tubitak_format",
+        "tests/test_check_application.py::test_doi_missing_flagged_in_apa_format"
+      ]
+    },
+    {
+      "priority": "P0",
+      "bug_id": "BUG-02",
+      "target": "tools/verify_source.py:110-142, 192-203",
+      "fix_summary": "OPENALEX_API_KEY URL query yerine Authorization Bearer başlığına (ve sanitize edilmiş URL'ye) alınır; önbellek hash'i anahtarsız URL'den hesaplanır; disk cache ve stderr (satır 137, 140) sıfır gizli anahtar yazar.",
+      "required_regression_tests": [
+        "tests/test_regressions_core.py::test_verify_source_never_leaks_openalex_key_to_cache_or_stderr",
+        "tests/test_regressions_core.py::test_verify_source_cache_key_stable_across_api_key_rotation"
+      ]
+    },
+    {
+      "priority": "P0",
+      "bug_id": "BUG-07",
+      "target": "tools/check_consistency.py:50-53, 185-195",
+      "fix_summary": "_section_key() sondaki noktayı rstrip('.') ile normalleştirir ve proposal.md <-> tybs-application.md karşılaştırması ham numara yerine anlamsal bölüm rol haritasıyla yapılır (4 yanlış-pozitif bölüm çifti giderilir; 1.1, 1.2, Yöntem ve Takvim gerçek eşlenikleriyle karşılaştırılır).",
+      "required_regression_tests": [
+        "tests/test_check_consistency.py::test_proposal_vs_tybs_semantic_section_mapping_no_false_positives",
+        "tests/test_check_consistency.py::test_proposal_vs_tybs_method_and_workplan_numbers_compared"
+      ]
+    },
+    {
+      "priority": "P1",
+      "bug_id": "BUG-03",
+      "target": "tools/verify_source.py:256-261, 312-316",
+      "fix_summary": "_get() ağ/timeout hatasını 404'ten ayırır; doi_resolves() yalnız gerçek 404/responseCode!=1 için False, geçici ağ hatasında None döner (yanlış CONFLICT engellenir).",
+      "required_regression_tests": [
+        "tests/test_verify_source.py::test_doi_resolves_timeout_returns_none_not_conflict"
+      ]
+    },
+    {
+      "priority": "P1",
+      "bug_id": "BUG-04",
+      "target": "tools/md2docx.py:36, 196",
+      "fix_summary": "references_for() citations(text, institution_aliases()) çağırır.",
+      "required_regression_tests": [
+        "tests/test_md2docx.py::test_bibliography_resolves_institution_aliases"
+      ]
+    },
+    {
+      "priority": "P1",
+      "bug_id": "BUG-05",
+      "target": "tools/check_application.py:132-139",
+      "fix_summary": "Marka yasağı taramasına Başlık bölümü de eklenir (rules/2209a-2026.json:43 uyumu).",
+      "required_regression_tests": [
+        "tests/test_check_application.py::test_brand_detected_in_title_section"
+      ]
+    },
+    {
+      "priority": "P1",
+      "bug_id": "BUG-06",
+      "target": "tools/init_project.py:210-214",
+      "fix_summary": "--set-json dalında da LIST_FIELDS/DICT_FIELDS tip doğrulaması uygulanır; tip ihlalinde çıkış 2 verilir ve project.json yazılmaz.",
+      "required_regression_tests": [
+        "tests/test_regressions_core.py::test_init_set_json_rejects_wrong_type_for_list_field"
+      ]
+    },
+    {
+      "priority": "P1",
+      "bug_id": "BUG-08..12+HYGIENE",
+      "target": "academic-research:32, tools/docx_to_pdf.ps1:40, tools/docx_to_pdf.py:86, tools/check_writing.py:31, tools/sample_report.py:130, tools/md2docx.py:334, tools/bibkit.py:159, .gitattributes, skills/docs",
+      "fix_summary": "academic-research:32 ham curl kaldırma; docx_to_pdf.ps1 uv kaldırma & CRLF + Word COM timeout=120; check_writing çağrı-zamanı PATHS; sample_report temp PNG silme + test_sample_report.py; md2docx çift reconfigure silme; bibkit format_entry_apa koruma; EOL normalizasyonu; proposal-writing:36-46, academic-tables:29, docx-engineering:37, citation-management:3/26, academic-audit:37 ve README.md:12 tutarlılık düzeltmeleri.",
+      "required_regression_tests": [
+        "tests/test_sample_report.py::test_valid_sample_report_passes_check_report",
+        "tests/test_sample_report.py::test_broken_sample_report_fails_check_report"
+      ]
+    }
+  ],
+  "asset_migration_map": {
+    "tools": [
+      {"source": "tools/config.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/workspace.py", "cli_surface": "ri config show --json", "adrs": ["ADR-002", "ADR-003"]},
+      {"source": "tools/init_project.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/cli/init_cmd.py", "cli_surface": "ri init --pack <id> --locale tr|en; ri config set --input <json>|stdin", "adrs": ["ADR-002", "ADR-003"]},
+      {"source": "tools/status.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/state.py", "cli_surface": "ri status --json; ri check gates --json", "adrs": ["ADR-001", "ADR-003"]},
+      {"source": "tools/sync_skills.py", "action": "REPLACE", "target": "src/research_intel/adapters/sync.py", "cli_surface": "ri install-skills --global; ri sync-adapters [--local|--check]", "adrs": ["ADR-004", "ADR-005", "ADR-007"]},
+      {"source": "tools/verify_source.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/verify.py + core/retraction.py", "cli_surface": "ri verify source|catalog|retractions --json", "adrs": ["ADR-009", "ADR-010"]},
+      {"source": "tools/bibkit.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/bibliography.py + packs/tubitak-2209a/formatters/tubitak_bib.py", "cli_surface": "ri export bib|csl; ri check citations --json", "adrs": ["ADR-008"]},
+      {"source": "tools/matrix.py", "action": "REPLACE", "target": "src/research_intel/core/evidence.py + core/search_mem.py + core/exporters/xlsx_matrix.py", "cli_surface": "ri evidence add|validate|query; ri export table --format xlsx", "adrs": ["ADR-008"]},
+      {"source": "tools/call_watch.py", "action": "MOVE_TO_TUBITAK_PACK", "target": "packs/tubitak-2209a/validators/call_watch.py", "cli_surface": "ri pack watch tubitak-2209a --json", "adrs": ["ADR-003"]},
+      {"source": "tools/check_application.py", "action": "MOVE_TO_TUBITAK_PACK", "target": "packs/tubitak-2209a/validators/tybs_application.py", "cli_surface": "ri check pack --stage tybs [--strict] --json", "adrs": ["ADR-003"]},
+      {"source": "tools/check_writing.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/writing_lint.py", "cli_surface": "ri check writing <md> [--strict] --json", "adrs": ["ADR-003"]},
+      {"source": "tools/check_consistency.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/consistency.py", "cli_surface": "ri check consistency --json", "adrs": ["ADR-001"]},
+      {"source": "tools/check_report.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/docx_audit.py + packs/tubitak-2209a/validators/t07_report.py", "cli_surface": "ri check report <docx> [--draft] --json", "adrs": ["ADR-003"]},
+      {"source": "tools/import_draft.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/ingest.py + packs/tubitak-2209a/section_hints.json", "cli_surface": "ri ingest draft|pdf <file>", "adrs": ["ADR-011"]},
+      {"source": "tools/docxkit.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/export/docx_writer.py + packs/tubitak-2209a/exporters/t07_template.py", "cli_surface": "ri export docx", "adrs": ["ADR-003"]},
+      {"source": "tools/md2docx.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/export/md_to_docx.py", "cli_surface": "ri export docx <md> <out.docx>", "adrs": ["ADR-008"]},
+      {"source": "tools/docx_to_pdf.py", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/export/pdf_render.py", "cli_surface": "ri export pdf <docx> [pdf]", "adrs": ["ADR-002"]},
+      {"source": "tools/docx_to_pdf.ps1", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/core/export/scripts/docx_to_pdf.ps1", "cli_surface": "Windows internal backend", "adrs": ["ADR-002"]},
+      {"source": "tools/pdf_check.py", "action": "KEEP_AS_IS", "target": "src/research_intel/core/export/pdf_check.py", "cli_surface": "ri check pdf <pdf> --json", "adrs": ["ADR-002"]},
+      {"source": "tools/sample_report.py", "action": "MOVE_TO_TUBITAK_PACK", "target": "packs/tubitak-2209a/fixtures/sample_report.py", "cli_surface": "pytest / ri pack test tubitak-2209a", "adrs": ["ADR-003"]},
+      {"source": "tools/stats.py", "action": "KEEP_AS_IS", "target": "src/research_intel/core/stats.py", "cli_surface": "Python API + ri stats", "adrs": ["ADR-002"]},
+      {"source": "tools/figstyle.py", "action": "KEEP_AS_IS", "target": "src/research_intel/core/figstyle.py", "cli_surface": "Python API", "adrs": ["ADR-002"]}
+    ],
+    "skills": [
+      {"legacy_name": "onboarding", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/init-research-workspace/SKILL.md", "materialized_flat_name": "init-research-workspace", "references_files": ["references/workspace-layout.md"], "adrs": ["ADR-004", "ADR-005"]},
+      {"legacy_name": "project-context", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/init-research-workspace/SKILL.md", "materialized_flat_name": "init-research-workspace", "references_files": ["references/workspace-layout.md"], "adrs": ["ADR-004", "ADR-005"]},
+      {"legacy_name": "idea-refinement", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/design-research-study/SKILL.md", "materialized_flat_name": "design-research-study", "references_files": ["references/methodology-checklists.md"], "adrs": ["ADR-005"]},
+      {"legacy_name": "methodology-review", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/design-research-study/SKILL.md", "materialized_flat_name": "design-research-study", "references_files": ["references/methodology-checklists.md"], "adrs": ["ADR-005"]},
+      {"legacy_name": "academic-research", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/discover-academic-sources/SKILL.md", "materialized_flat_name": "discover-academic-sources", "references_files": ["references/search-databases.md"], "adrs": ["ADR-005", "ADR-010"]},
+      {"legacy_name": "source-verification", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/verify-academic-sources/SKILL.md", "materialized_flat_name": "verify-academic-sources", "references_files": ["references/evidence-tiers.md"], "adrs": ["ADR-005", "ADR-009"]},
+      {"legacy_name": "literature-review", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/extract-paper-evidence/SKILL.md", "materialized_flat_name": "extract-paper-evidence", "references_files": ["references/rcs-rubric.md"], "adrs": ["ADR-005", "ADR-011"]},
+      {"legacy_name": "literature-synthesis", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/synthesize-literature-claims/SKILL.md", "materialized_flat_name": "synthesize-literature-claims", "references_files": ["references/synthesis-patterns.md"], "adrs": ["ADR-005", "ADR-008"]},
+      {"legacy_name": "data-analysis", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/analyze-and-visualize-data/SKILL.md", "materialized_flat_name": "analyze-and-visualize-data", "references_files": ["references/stats-and-plots.md"], "adrs": ["ADR-005"]},
+      {"legacy_name": "scientific-visualization", "action": "KEEP_AS_IS", "engine_source": ".agents/skills/analyze-and-visualize-data/SKILL.md", "materialized_flat_name": "analyze-and-visualize-data", "references_files": ["references/stats-and-plots.md"], "adrs": ["ADR-005"]},
+      {"legacy_name": "academic-tables", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/write-and-publish-manuscript/SKILL.md", "materialized_flat_name": "write-and-publish-manuscript", "references_files": ["references/style-tr.md", "references/style-en.md", "references/docx-pdf-rules.md"], "adrs": ["ADR-005"]},
+      {"legacy_name": "academic-turkish", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/write-and-publish-manuscript/SKILL.md", "materialized_flat_name": "write-and-publish-manuscript", "references_files": ["references/style-tr.md", "references/style-en.md", "references/docx-pdf-rules.md"], "adrs": ["ADR-003", "ADR-005"]},
+      {"legacy_name": "citation-management", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/write-and-publish-manuscript/SKILL.md", "materialized_flat_name": "write-and-publish-manuscript", "references_files": ["references/style-tr.md", "references/style-en.md", "references/docx-pdf-rules.md"], "adrs": ["ADR-005", "ADR-008"]},
+      {"legacy_name": "docx-engineering", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/write-and-publish-manuscript/SKILL.md", "materialized_flat_name": "write-and-publish-manuscript", "references_files": ["references/style-tr.md", "references/style-en.md", "references/docx-pdf-rules.md"], "adrs": ["ADR-005"]},
+      {"legacy_name": "draft-revision", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/write-and-publish-manuscript/SKILL.md", "materialized_flat_name": "write-and-publish-manuscript", "references_files": ["references/style-tr.md", "references/style-en.md", "references/docx-pdf-rules.md"], "adrs": ["ADR-005"]},
+      {"legacy_name": "academic-audit", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/audit-and-review-research/SKILL.md", "materialized_flat_name": "audit-and-review-research", "references_files": ["references/audit-checklist.md", "references/reviewer-rubric.md", "references/ai-disclosure.md"], "adrs": ["ADR-005", "ADR-009"]},
+      {"legacy_name": "ai-research-compliance", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/audit-and-review-research/SKILL.md", "materialized_flat_name": "audit-and-review-research", "references_files": ["references/audit-checklist.md", "references/reviewer-rubric.md", "references/ai-disclosure.md"], "adrs": ["ADR-005", "ADR-012"]},
+      {"legacy_name": "consistency-hunt", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/audit-and-review-research/SKILL.md", "materialized_flat_name": "audit-and-review-research", "references_files": ["references/audit-checklist.md", "references/reviewer-rubric.md", "references/ai-disclosure.md"], "adrs": ["ADR-005", "ADR-009"]},
+      {"legacy_name": "report-consistency", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/audit-and-review-research/SKILL.md", "materialized_flat_name": "audit-and-review-research", "references_files": ["references/audit-checklist.md", "references/reviewer-rubric.md", "references/ai-disclosure.md"], "adrs": ["ADR-005", "ADR-009"]},
+      {"legacy_name": "reviewer-simulation", "action": "REFACTOR_TO_CORE", "engine_source": ".agents/skills/audit-and-review-research/SKILL.md", "materialized_flat_name": "audit-and-review-research", "references_files": ["references/audit-checklist.md", "references/reviewer-rubric.md", "references/ai-disclosure.md"], "adrs": ["ADR-005", "ADR-007"]},
+      {"legacy_name": "proposal-writing", "action": "MOVE_TO_TUBITAK_PACK", "engine_source": "packs/tubitak-2209a/skills/tubitak-2209a-prepare-proposal/SKILL.md", "materialized_flat_name": "tubitak-2209a-prepare-proposal", "references_files": ["references/tybs-rules.md", "references/budget-timeline.md"], "adrs": ["ADR-003", "ADR-005"]},
+      {"legacy_name": "budget-timeline", "action": "MOVE_TO_TUBITAK_PACK", "engine_source": "packs/tubitak-2209a/skills/tubitak-2209a-prepare-proposal/SKILL.md", "materialized_flat_name": "tubitak-2209a-prepare-proposal", "references_files": ["references/tybs-rules.md", "references/budget-timeline.md"], "adrs": ["ADR-003", "ADR-005"]},
+      {"legacy_name": "tybs-application-check", "action": "MOVE_TO_TUBITAK_PACK", "engine_source": "packs/tubitak-2209a/skills/tubitak-2209a-prepare-proposal/SKILL.md", "materialized_flat_name": "tubitak-2209a-prepare-proposal", "references_files": ["references/tybs-rules.md", "references/budget-timeline.md"], "adrs": ["ADR-003", "ADR-005"]},
+      {"legacy_name": "final-report", "action": "MOVE_TO_TUBITAK_PACK", "engine_source": "packs/tubitak-2209a/skills/tubitak-2209a-prepare-final-report/SKILL.md", "materialized_flat_name": "tubitak-2209a-prepare-final-report", "references_files": ["references/t07-template.md"], "adrs": ["ADR-003", "ADR-005"]},
+      {"legacy_name": "call-update", "action": "MOVE_TO_TUBITAK_PACK", "engine_source": "packs/tubitak-2209a/skills/tubitak-2209a-sync-call-rules/SKILL.md", "materialized_flat_name": "tubitak-2209a-sync-call-rules", "references_files": ["references/call-update-guide.md"], "adrs": ["ADR-003", "ADR-005"]}
+    ],
+    "support_assets": [
+      {"source": "CLAUDE.md + AGENTS.md", "action": "REPLACE", "target": "AGENTS.md (kanonik, <=200 satır, <=16 KB) + ince CLAUDE.md ('@AGENTS.md')"},
+      {"source": "pyproject.toml", "action": "REPLACE", "target": "Yeni research-intel reposunda kurulabilir pyproject.toml (src/research_intel/, CLI ri, requires-python >=3.11)"},
+      {"source": "rules/2209a-2026.json", "action": "MOVE_TO_TUBITAK_PACK", "target": "packs/tubitak-2209a/rules/2209a-2026.json"},
+      {"source": "rules/writing-lint.json", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/rules/writing-tr.json + writing-en.json + packs/tubitak-2209a/rules/writing-overrides.json"},
+      {"source": "project/{official-report-template.docx,requirements-checklist.md,tubitak-sources.md,tybs-screens.md,writing-guide.md}", "action": "MOVE_TO_TUBITAK_PACK", "target": "packs/tubitak-2209a/{templates,checklists,docs}/"},
+      {"source": "project/project-brief.md", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/templates/project-brief.md"},
+      {"source": "templates/{proposal.md,tybs-application.md,permissions/*} + prompts/00..09", "action": "MOVE_TO_TUBITAK_PACK", "target": "packs/tubitak-2209a/{templates,prompts}/"},
+      {"source": "templates/logs/*", "action": "REFACTOR_TO_CORE", "target": "src/research_intel/templates/logs/"},
+      {"source": "logs/{decisions,open-questions,quality-audit}.md (kök kopyalar)", "action": "RETIRE", "target": "Yalnız ri init ile kullanıcı çalışma alanında oluşturulur"},
+      {"source": ".claude/skills/* (kanonik rolü)", "action": "RETIRE", "target": "Motor reposunda CI-kapılı fiziksel ayna (CI-G1..CI-G8); kullanıcı projelerinde varsayılan küresel kurulum (~/.agents/skills/ + ~/.claude/skills/, 0 kopya motor skill'i)"}
+    ]
+  },
+  "legacy_migration_spec": {
+    "command": "ri migrate-legacy",
+    "modes": [
+      "uv run ri migrate-legacy <LEGACY_REPO_DIR> --out <NEW_WORKSPACE_DIR> [--local-skills] [--dry-run] [--json]",
+      "uv run ri migrate-legacy . --in-place [--allow-dirty] [--local-skills] [--dry-run] [--json]",
+      "uv run ri migrate-legacy --rollback <BACKUP_DIR> --json"
+    ],
+    "preflight_guards": [
+      "in-place kipinde kirli git çalışma ağacında --allow-dirty yoksa çıkış kodu 2 ile fail-closed durdurma",
+      ".research/tmp/legacy-backup-<UTC>/ altına tam salt-okunur yedek + manifest.sha256.json yazımı ve doğrulaması",
+      "Idempotent çalışma garantisi (tekrar çalıştırmada mükerrer JSONL kaydı üretmez)",
+      "Windows PowerShell 5.1 tırnak yutmasına karşı --input <file> ve stdin UTF-8 JSON girişi"
+    ],
+    "file_mappings": [
+      {"legacy": "project.json", "target": "workspace.json + state/workflow.json", "rule": "Statik workspace.json (schema_version='2.0.0', locale='tr', active_pack.pack_id='tubitak-2209a', pack_config, Pydantic v2 doğrulama, TBD korunur) + ayrık state/workflow.json (CG1..CG5 yetenek kapıları + pack_stage) başlatılır."},
+      {"legacy": "sources/references.json + sources/verification/*.json", "target": "sources/catalog.json", "rule": "CSL-JSON dönüşümü + x_verification bloğu; retraction_checked=false, vor_checked=false; doğrulanmış eski kayıtlar şeffaf biçimde evidence_tier='L3_METADATA_CITED' veya 'L2_ABSTRACT_ONLY' etiketlenir (L1_FULLTEXT_SPAN ile karıştırılmaz)."},
+      {"legacy": "sources/literature-matrix.xlsx + sources/matrix-rows/*.json", "target": "knowledge/evidence.jsonl", "rule": "14 Türkçe sütun İngilizce snake_case EvidenceUnit alanlarına eşlenir; legacy_import=true, span_verified=false."},
+      {"legacy": "sources/search-log.md", "target": "knowledge/synthesis/legacy-search-log.md + logs/search-history.jsonl", "rule": "En iyi çaba tablo ayrıştırma + özgün dosyanın kayıpsız saklanması."},
+      {"legacy": "logs/ai-use-log.md", "target": "logs/provenance.jsonl + .research/traces/legacy-ai-use-log.md", "rule": "Yalnız gizlilik/PII-temiz üstveri Git-izlenen düz PROV-O hizalı JSONL'ye aktarılır (zorunlu JSON-LD @context yok; opsiyonel ri export prov-jsonld; ADR-012); ham dosya gitignored .research/traces/ altında saklanır."},
+      {"legacy": "report/{drafts,tybs,final,mock-data.json}", "target": "outputs/{drafts,tybs,final,mock-data.json}", "rule": "Kayıpsız kopya + workspace.json belge yolu güncellemesi."},
+      {"legacy": "sources/pdf/*, data/*, analysis/*, figures/*, tables/*", "target": "sources/pdfs/*, data/*, analysis/*, figures/*, tables/*", "rule": "SHA-256 doğrulamalı taşıma; eski sources/cache/ (BUG-02 riskli) taşınmaz ve silinir."},
+      {"legacy": ".claude/skills/* & .agents/skills/* (25 eski kopya)", "target": "Küresel ~/.agents/skills/ + ~/.claude/skills/ (12 konsolide skill) + kullanıcı reposunda yalnız AGENTS.md & ince CLAUDE.md", "rule": "Kullanıcı çalışma alanı deposu 0 kopya motor skill'i ile temiz tutulur; opsiyonel --local-skills proje içine 12 düz skill materyalize eder."}
+    ],
+    "post_migration_checks": [
+      "ri doctor --json",
+      "ri pack validate tubitak-2209a --json",
+      "ri check gates --json",
+      "ri install-skills --global --check (veya --local-skills kipinde ri sync-adapters --local --check)"
+    ]
+  },
+  "compatibility_and_rollback": {
+    "lts_repo": "tubitak-2209a-kit",
+    "lts_branch": "v0.1-tubitak-2026",
+    "lts_guarantee": "Aktif 2026 TÜBİTAK 2209-A başvuru sahipleri Faz 0 hotfix'leriyle dondurulmuş tubitak-2209a-kit v0.1-tubitak-2026 LTS dalında sıfır kırılmayla çalışır; yeni bağımsız research-intel deposuna yan yana (--out) göç edip doğrulayabilir.",
+    "rollback_by_phase": [
+      {"phase": "Phase 0 (tubitak-2209a-kit v0.1.1)", "mechanism": "git revert / v0.1.0 tag dönüşü", "data_loss_risk": "ZERO"},
+      {"phase": "Phase 1 Engine (research-intel v1.0.0)", "mechanism": "Ayrı depo izolasyonu sayesinde tubitak-2209a-kit v0.1-tubitak-2026 LTS dalı hiç etkilenmez", "data_loss_risk": "ZERO"},
+      {"phase": "Legacy Workspace Migration", "mechanism": "--out kipinde kaynak dokunulmaz; --in-place kipinde ri migrate-legacy --rollback <BACKUP_DIR> SHA-256 doğrulamalı geri yükleme yapar", "data_loss_risk": "ZERO"},
+      {"phase": "Phase 2 Derived Index (.research/index.db)", "mechanism": "Faz 1 bellek-içi aramada kalıcı indeks yok; Faz 2 .research/index.db silinip ri index rebuild ile yeniden üretilir", "data_loss_risk": "ZERO"}
+    ]
+  },
+  "roadmap_phases": [
+    {
+      "id": "PHASE_0",
+      "repo": "tubitak-2209a-kit",
+      "name": "Acil Güvenlik, Doğruluk Hotfix'i, Kritik Hijyen ve LTS Dondurma",
+      "version_target": "v0.1.1 / v0.1-tubitak-2026",
+      "effort_tier": "S",
+      "estimated_duration_assumption": "2-3 gün",
+      "conditional": false,
+      "dependencies": [],
+      "adrs": ["ADR-014"],
+      "deliverables": [
+        "BUG-01..BUG-07 düzeltmeleri ve pozitif regresyon testleri",
+        "Kritik hijyen + BUG-08..12: academic-research:32 ham curl kaldırma, docx_to_pdf.ps1 CRLF/timeout/uv düzeltmesi, sample_report testleri",
+        ".gitattributes EOL normalizasyonu ve 3 yönlü bölüm numaralama / doküman tutarlılık düzeltmeleri",
+        "v0.1.1 etiketi ve v0.1-tubitak-2026 LTS dalı"
+      ],
+      "exit_criteria": [
+        "3-OS CI matrisinde pytest %100 geçer (Linux 0 skip) + BUG-01..07 ve sample_report için >=10 yeni regresyon testi",
+        "OPENALEX_API_KEY disk önbelleği ve stderr taraması: 0 sızıntı",
+        "ruff check = 0, sync_skills --check = 0, EOL drift = 0"
+      ]
+    },
+    {
+      "id": "PHASE_1",
+      "repo": "research-intel",
+      "name": "Yeni Bağımsız Depoda Yalın Çekirdek MVP (Lean Core MVP)",
+      "version_target": "v1.0.0",
+      "effort_tier": "M",
+      "estimated_duration_assumption": "2-3 hafta",
+      "conditional": false,
+      "dependencies": ["PHASE_0"],
+      "adrs": ["ADR-001", "ADR-002", "ADR-003", "ADR-004", "ADR-005", "ADR-006", "ADR-008", "ADR-009", "ADR-010", "ADR-011", "ADR-012", "ADR-013", "ADR-014"],
+      "deliverables": [
+        "Kurulabilir src/research_intel/ paketi, ri CLI (--input/stdin PowerShell 5.1 UTF-8 güvenli), requires-python '>=3.11' (Python 3.14 uyumlu), paylaşımlı core/text/",
+        "Dil-parametrik çekirdek (workspace.json locale: tr|en; rules/writing-{tr,en}.json) + doğrusal olmayan Çekirdek Yetenek Kapıları (CG1..CG5, state/workflow.json)",
+        "packs/tubitak-2209a/ (Pack #1: pack.json iş akışı aşamaları, rules, validators, T07/TYBS/proposal/KVKK şablonları, 3 skill, sample_report)",
+        "ri install-skills --global (varsayılan ~/.agents/skills/ + ~/.claude/skills/, 0 kopya motor skill'i) + opsiyonel ri sync-adapters --local + motor reposu CI-G1..CI-G6 & CI-G8",
+        "12 konsolide odaklı yaşam döngüsü skill'i (9 çekirdek + 3 tubitak-2209a-*, 5-alan frontmatter, references/*.md kademeli açılım)",
+        "Zero-Key Day-1 keşif & doğrulama (OpenAlex/Crossref/Europe PMC/arXiv + Offline Retraction Watch CSV + Preprint->VoR + Katmanlı Kanıt L1/L2/L3 + Fail-Closed exit 4)",
+        "JATS XML + pypdfium2 + pdfplumber MIT-temiz ayrıştırma + yalın JSONL depo + bellek-içi TR katlamalı arama (<5 ms / <500 kaynak) + düz PROV-O logs/provenance.jsonl + ri export ai-disclosure",
+        "Katman B entailment (prepare-entailment / record-entailment, PDF prompt-injection zarfı) + ri migrate-legacy köprüsü",
+        "L1 (pytest + Pydantic v2 + respx/VCR <30s $0) + saf-pytest deterministik Adversarial Paketi (harici eval çerçevesi olmadan)"
+      ],
+      "exit_criteria": [
+        "3-OS × Python 3.11/3.13/3.14 çekirdek CI matrisi: %100 pass^1, L1 <30 sn, $0 dış ağ",
+        "Taşınan 194 eski test + saf-pytest deterministik Adversarial Paketi %100 geçer (0 sahte DOI, 0 retracted, 0 sentetik, 0 gizli anahtar sızıntısı)",
+        "12 skill CI-G1..CI-G6, CI-G8 ve MIT-temiz lisans kapısından geçer; küresel kurulumda kullanıcı çalışma alanında 0 kopya motor skill'i",
+        "ri migrate-legacy 3 eski v0.1 projesinde 0 veri kaybı + doğrulanan --rollback; PowerShell 5.1 --input/stdin UTF-8 testleri %100 yeşil"
+      ]
+    },
+    {
+      "id": "PHASE_2A",
+      "repo": "research-intel",
+      "name": "Çoklu Domain Pack, TR Ekosistemi, Interop ve Opsiyonel Genişletmeler",
+      "version_target": "v1.1.0",
+      "effort_tier": "M",
+      "estimated_duration_assumption": "3-4 hafta",
+      "conditional": false,
+      "dependencies": ["PHASE_1"],
+      "adrs": ["ADR-003", "ADR-004", "ADR-007", "ADR-008", "ADR-010", "ADR-011"],
+      "deliverables": [
+        "Yeni Domain Pack'ler: literature-review (döngüsel PRISMA), journal-article (döngüsel IMRaD + revise-and-resubmit), thesis, grant-proposal",
+        "TR Ekosistemi: TR Dizin paced API + circuit-breaker + CSV/XLS import, DergiPark OAI-PMH, YÖK Tez sıkı HITL + Harman/üniversite OAI-PMH",
+        "Semantic Scholar (batch) + Zotero yerel API + Better BibTeX + Obsidian + Pandoc --citeproc + stats.py genişletmesi",
+        "Opsiyonel --extra parse IBM Docling ONNX (docling[onnxruntime] MIT, <3.14 wheel kısıtı yalnız bu eklentide) + opsiyonel GROBID",
+        "Türetilmiş .research/index.db SQLite+FTS5 (>500 kaynak için TR normalizasyonlu BM25)",
+        "Opsiyonel 3-hedefli Rol Derleyici (specs/roles/*.yaml -> .claude/agents, .agents/agents, .codex/agents; CI-G7 aktif) + Agent Plugins v1.0.0 & .claude-plugin/"
+      ],
+      "exit_criteria": [
+        ">=3 yeni domain pack sıfır çekirdek kodu değişikliğiyle ri pack validate + E2E testlerini geçer",
+        "TR bağlayıcıları, Semantic Scholar ve Zotero/Pandoc VCR/fixture testleri %100 yeşil",
+        "--extra parse Windows 11 CPU 2-sütunlu PDF ayrıştırma + >500 kaynak SQLite+FTS5 (<20 ms) + CI-G7 rol derleyici kapısı %100 yeşil"
+      ]
+    },
+    {
+      "id": "PHASE_2B",
+      "repo": "research-intel",
+      "name": "Semantik L2 (Promptfoo), 3-Host Parite, L3 (Inspect AI) ve Opt-In sqlite-vec",
+      "version_target": "v1.2.0",
+      "effort_tier": "M",
+      "estimated_duration_assumption": "2-3 hafta",
+      "conditional": false,
+      "dependencies": ["PHASE_1"],
+      "adrs": ["ADR-008", "ADR-013"],
+      "deliverables": [
+        "Promptfoo semantik L2 (claim overreach, attribution drift, canlı PDF prompt injection)",
+        "Claude Code / OpenAI Codex / Google Antigravity 5-görevlik 3-Host Parite Protokolü",
+        "Inspect AI L3 değerlendirme paketi (RACE/FACT, VeriScore/ALCE, maliyet muhasebesi, MAST iz sağlığı, pass@3 vs pass^3, insan kalibreli kappa>=0.80 LLM-judge)",
+        "Opt-in --extra semantic sqlite-vec (>2.000 belge veya ölçülebilir TR<->EN erişim boşluğu eşiğinde)"
+      ],
+      "exit_criteria": [
+        "Semantik L2 >=%95; L3 Citation Precision >=%95, Citation Recall >=%90, Unsupported <=%2, Reviewer Catch >=%85, pass^3 >= 0.90",
+        "3-Host Parite: Claude Code, Codex ve Antigravity'de L1 sözleşme %100, görev kalite puanı sapması <=10 puan"
+      ]
+    },
+    {
+      "id": "PHASE_3",
+      "repo": "research-intel",
+      "name": "Koşullu İnce MCP 2026-07-28, MCP Apps ve Headless Batch",
+      "version_target": "v2.0.0",
+      "effort_tier": "M",
+      "estimated_duration_assumption": "4-6 hafta (yalnız tetikleyici karşılanırsa)",
+      "conditional": true,
+      "conditional_triggers": [
+        "Kabuksuz istemci (Claude Desktop / ChatGPT Web) somut kullanıcı talebi",
+        "Uzak OAuth 2.1 SaaS bilgi servisi veya Antigravity MCP Apps (ui://) ihtiyacı",
+        "Gece boyu otonom CI/batch literatür izleme veya toplu değerlendirme ihtiyacı"
+      ],
+      "dependencies": ["PHASE_2A", "PHASE_2B"],
+      "adrs": ["ADR-001", "ADR-006"],
+      "deliverables": [
+        "src/research_intel/mcp_server.py (MCP 2026-07-28: 3-5 kaba-taneli araç, durumsuz _meta, server/discover, sıfır iş mantığı tekrarı)",
+        "Opsiyonel MCP Apps (ui://) etkileşimli kanıt/kapı görünümü",
+        "Opsiyonel headless CI/batch kabuğu (PydanticAI + Prefect 3.0)"
+      ],
+      "exit_criteria": [
+        "MCP araçları ve CLI komutları birebir aynı çekirdek fonksiyonları çağırıp aynı Pydantic v2 JSON şemalarını döner",
+        "MCP path traversal ve sandbox sınır testleri %100 geçer"
+      ]
+    }
+  ],
+  "explicit_non_goals": [
+    {"item": "Çekirdekte Doğrusal 2209-A Aşamaları veya Yalnız Türkçe Sabit Kodlama", "scope": "Kalıcı Yasak", "rationale": "Çekirdek doğrusal olmayan CG1..CG5 yetenek kapıları ve locale='tr'|'en' ile genel kalır; alan akışları pack.json'da tanımlanır.", "adr": "ADR-001"},
+    {"item": "Faz 1 Çekirdeğine Ağır Bağımlılık/Çerçeve Yığma (Docling/ONNX, SQLite+FTS5, sqlite-vec, Promptfoo, Inspect AI, Rol Derleyici, MCP)", "scope": "Faz 1 (Faz 2/3'e Erteli)", "rationale": "2-3 haftalık yalın MVP hızı, Python 3.14 çekirdek uyumluluğu ve <30s $0 L1 CI korunur.", "adr": "ADR-011"},
+    {"item": "Web UI / SaaS Paneli / Harici DB Sunucusu", "scope": "Faz 0-2", "rationale": "Yerel-öncelikli, Git-sürümlü Markdown+JSON+CLI mimarisi maksimum denetlenebilirlik ve sıfır kurulum sürtünmesi sağlar.", "adr": "ADR-002"},
+    {"item": "Harici Ağır Orkestrasyon Framework'leri (LangGraph, CrewAI, AutoGen/AG2, MAF, OpenAI Agents SDK, Temporal)", "scope": "Faz 0-2 (çoğu kalıcı)", "rationale": "Etkileşimli host oturumunda çifte orkestrasyon, çift API anahtarı ve sandbox kırılması yaratır.", "adr": "ADR-001"},
+    {"item": "Katman 1 Python CLI İçinde LLM API Çağrısı", "scope": "Etkileşimli Kipte Kalıcı", "rationale": "L1 determinizmi ve $0 test garantisi korunur; Katman B entailment ev sahibi ajanın izole alt-ajanıyla çalışır.", "adr": "ADR-009"},
+    {"item": "A2A v1.0.0 Protokolü", "scope": "Kalıcı Ret", "rationale": "Yerel çalışma alanı tabanlı araştırma işletim sistemi için açıkça YAGNI/overkill.", "adr": "ADR-006"},
+    {"item": "YÖK Tez Scraping, DergiPark HTML Kazıma, CAPTCHA/Oturum Atlama", "scope": "Kalıcı Yasak", "rationale": "Hukuki/etik/KVKK/WAF ihlali; YÖK Tez sıkı HITL, DergiPark OpenAlex/Crossref/TR Dizin + OAI-PMH ile çözülür.", "adr": "ADR-010"},
+    {"item": "PyMuPDF (AGPL-3.0) ve MinerU (Ticari Maddeli Özel Lisans) Çekirdek Bağımlılığı", "scope": "Kalıcı (Çekirdek)", "rationale": "MIT çekirdek lisans hijyenini bozar (EXT-04, EXT-05).", "adr": "ADR-011"},
+    {"item": "Git Symlink Tabanlı Skill Paylaşımı, Kullanıcı Reposuna Zorunlu Motor Skill Kopyalama ve Host-Özel SKILL.md Makroları", "scope": "Kalıcı Yasak", "rationale": "Windows klonlarını, kullanıcı repo hijyenini ve 3-host taşınabilirliğini kırar (allowed-tools, context: fork, !cmd, ${CLAUDE_*}).", "adr": "ADR-004"},
+    {"item": "Otomatik TYBS/BİDEB/Dergi Gönderimi veya Danışman/Etik Onayı", "scope": "Kalıcı Yasak", "rationale": "Bilimsel sorumluluk ve taahhütname münhasıran ekibe ve danışmana aittir.", "adr": "ADR-012"}
+  ]
+}
