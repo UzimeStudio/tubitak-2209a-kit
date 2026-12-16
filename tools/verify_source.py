@@ -39,6 +39,7 @@ import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -52,6 +53,11 @@ TITLE_MATCH = 0.90
 # eşle, sonra NFKD uygula. Böylece 'çalışması' -> 'calismasi' olur ('cal smas' değil).
 _TR_MAP = str.maketrans({"ı": "i", "İ": "I", "ş": "s", "Ş": "S", "ğ": "g", "Ğ": "G",
                          "ç": "c", "Ç": "C", "ö": "o", "Ö": "O", "ü": "u", "Ü": "U"})
+
+
+class _FetchResult(NamedTuple):
+    status: str  # "ok" | "not_found" | "error"
+    body: dict | None
 
 
 def _norm(text: str | None) -> str:
@@ -107,14 +113,37 @@ def similarity(a: str | None, b: str | None) -> float:
     return difflib.SequenceMatcher(None, na, nb).ratio()
 
 
-def _get(url: str, headers: dict[str, str] | None = None, retries: int = 3) -> dict | None:
-    """Künye servisinden JSON çeker; yanıtı önbelleğe yazar. Yollar çağrı anında okunur."""
+def _sanitize_url(url: str) -> str:
+    """Sorgu dizgesindeki api_key parametresini kaldırır; kanonik ve güvenli URL döndürür."""
+    parts = urllib.parse.urlsplit(url)
+    if not parts.query:
+        return url
+    pairs = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+    filtered = [(k, v) for k, v in pairs if k.lower() != "api_key"]
+    if len(filtered) == len(pairs):
+        return url
+    clean_query = urllib.parse.urlencode(filtered)
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, clean_query, parts.fragment))
+
+
+def _redact_text(text: str) -> str:
+    """Hata iletilerinde yer alabilecek api_key değerlerini maskeler."""
+    redacted = re.sub(r"([?&]api_key=)[^&\s'\"<>]+", r"\1[REDACTED]", text, flags=re.IGNORECASE)
+    key = (os.environ.get("OPENALEX_API_KEY") or "").strip()
+    if key and key in redacted:
+        redacted = redacted.replace(key, "[REDACTED]")
+    return redacted
+
+
+def _fetch(url: str, headers: dict[str, str] | None = None, retries: int = 3) -> _FetchResult:
+    """Künye servisinden JSON çeker; 404 ile geçici ağ/5xx hatalarını ayırır."""
+    clean_url = _sanitize_url(url)
     cache = PATHS["cache"]
     cache.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(url.encode()).hexdigest()[:24]
+    key = hashlib.sha256(clean_url.encode()).hexdigest()[:24]
     cached = cache / f"{key}.json"
     if cached.exists():
-        return json.loads(cached.read_text(encoding="utf-8"))["body"]
+        return _FetchResult("ok", json.loads(cached.read_text(encoding="utf-8"))["body"])
     req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
     for attempt in range(retries):
         try:
@@ -122,24 +151,29 @@ def _get(url: str, headers: dict[str, str] | None = None, retries: int = 3) -> d
                 body = json.loads(resp.read().decode("utf-8"))
             cached.write_text(
                 json.dumps(
-                    {"url": url, "fetched_utc": datetime.now(UTC).isoformat(), "body": body},
+                    {"url": clean_url, "fetched_utc": datetime.now(UTC).isoformat(), "body": body},
                     ensure_ascii=False,
                 ),
                 encoding="utf-8",
             )
-            return body
+            return _FetchResult("ok", body)
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
-                return None
+                return _FetchResult("not_found", None)
             if exc.code == 429 and attempt < retries - 1:
                 time.sleep(3 * (attempt + 1))
                 continue
-            print(f"[uyarı] {url} -> HTTP {exc.code}", file=sys.stderr)
-            return None
-        except (urllib.error.URLError, TimeoutError) as exc:
-            print(f"[uyarı] {url} -> {exc}", file=sys.stderr)
-            return None
-    return None
+            print(f"[uyarı] {clean_url} -> HTTP {exc.code}", file=sys.stderr)
+            return _FetchResult("error", None)
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            print(f"[uyarı] {clean_url} -> {_redact_text(str(exc))}", file=sys.stderr)
+            return _FetchResult("error", None)
+    return _FetchResult("error", None)
+
+
+def _get(url: str, headers: dict[str, str] | None = None, retries: int = 3) -> dict | None:
+    """Künye servisinden JSON çeker; yanıtı önbelleğe yazar. Yollar çağrı anında okunur."""
+    return _fetch(url, headers=headers, retries=retries).body
 
 
 def _record(source: str, title, year, authors, venue, doi, url) -> dict:
@@ -190,16 +224,14 @@ def crossref(doi: str | None, title: str | None) -> list[dict]:
 
 
 def openalex(doi: str | None, title: str | None) -> list[dict]:
-    key = os.environ.get("OPENALEX_API_KEY")
-    extra = f"api_key={urllib.parse.quote(key)}" if key else ""
+    key = (os.environ.get("OPENALEX_API_KEY") or "").strip()
+    headers = {"Authorization": f"Bearer {key}"} if key else None
     if doi:
-        data = _get(
-            f"https://api.openalex.org/works/doi:{urllib.parse.quote(doi)}" + (f"?{extra}" if extra else "")
-        )
+        data = _get(f"https://api.openalex.org/works/doi:{urllib.parse.quote(doi)}", headers)
         items = [data] if data else []
     else:
         q = urllib.parse.urlencode({"search": title, "per-page": 5})
-        data = _get(f"https://api.openalex.org/works?{q}" + (f"&{extra}" if extra else ""))
+        data = _get(f"https://api.openalex.org/works?{q}", headers)
         items = data.get("results", []) if data else []
     out = []
     for it in items:
@@ -254,11 +286,17 @@ def semantic_scholar(doi: str | None, title: str | None) -> list[dict]:
 
 
 def doi_resolves(doi: str) -> bool | None:
-    """doi.org handle kaydını sorgular. Veri tabanındaki DOI alanı tek başına yeterli değildir."""
-    data = _get(f"https://doi.org/api/handles/{urllib.parse.quote(doi)}")
-    if data is None:
+    """doi.org handle kaydını sorgular. Veri tabanındaki DOI alanı tek başına yeterli değildir.
+
+    Yalnız kesin 404 veya responseCode != 1 durumunda False döner; geçici ağ,
+    zaman aşımı veya 5xx hatasında None döndürerek doğrulanamadığını belirtir.
+    """
+    res = _fetch(f"https://doi.org/api/handles/{urllib.parse.quote(doi)}")
+    if res.status == "not_found":
         return False
-    return data.get("responseCode") == 1
+    if res.status != "ok" or not isinstance(res.body, dict):
+        return None
+    return res.body.get("responseCode") == 1
 
 
 def _fits(rec: dict, year: int | None, author: str | None) -> bool:
@@ -296,8 +334,11 @@ def verify(doi: str | None, title: str | None, year: int | None, author: str | N
         if rec:
             found.append(rec)
     issues: list[str] = []
+    warnings: list[str] = []
     ref_title = title or (found[0]["title"] if found else None)
     agreeing = []
+    doi_unverified = False
+    resolved_cache: dict[str, bool | None] = {}
     for rec in found:
         ok = similarity(rec["title"], ref_title) >= TITLE_MATCH
         if year and rec["year"] and abs(int(rec["year"]) - year) > 1:
@@ -310,17 +351,25 @@ def verify(doi: str | None, title: str | None, year: int | None, author: str | N
             issues.append(f"{rec['source']}: DOI {rec['doi']} ≠ {doi}")
             ok = False
         if rec["doi"]:
-            rec["doi_resolves"] = doi_resolves(rec["doi"])
+            rec_doi = rec["doi"]
+            if rec_doi not in resolved_cache:
+                resolved_cache[rec_doi] = doi_resolves(rec_doi)
+            rec["doi_resolves"] = resolved_cache[rec_doi]
             if rec["doi_resolves"] is False:
-                issues.append(f"{rec['source']}: DOI {rec['doi']} doi.org'da çözümlenmiyor; kullanılmamalı")
+                issues.append(f"{rec['source']}: DOI {rec_doi} doi.org'da çözümlenmiyor; kullanılmamalı")
                 ok = False
+            elif rec["doi_resolves"] is None:
+                warnings.append(
+                    f"{rec['source']}: DOI {rec_doi} ağ/zaman aşımı nedeniyle doi.org'da doğrulanamadı"
+                )
+                doi_unverified = True
         if ok:
             agreeing.append(rec["source"])
     if not found:
         status = "NOT_FOUND"
     elif issues:
         status = "CONFLICT"
-    elif len(agreeing) >= 2:
+    elif len(agreeing) >= 2 and not doi_unverified:
         status = "VERIFIED"
     else:
         status = "PARTIAL"
@@ -329,6 +378,7 @@ def verify(doi: str | None, title: str | None, year: int | None, author: str | N
         "status": status,
         "agreeing_sources": agreeing,
         "issues": issues,
+        "warnings": warnings,
         "rejected_candidates": rejected,
         "records": found,
         "checked_utc": datetime.now(UTC).isoformat(timespec="seconds"),

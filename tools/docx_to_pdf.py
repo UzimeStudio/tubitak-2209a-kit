@@ -4,9 +4,9 @@ Kullanım:
     uv run python tools/docx_to_pdf.py report/final/test.docx [report/final/test.pdf]
 
 Motor seçimi:
-    1. Windows + Microsoft Word kuruluysa: `tools/docx_to_pdf.ps1` (Word COM).
+    1. Windows + Microsoft Word kuruluysa: `tools/docx_to_pdf.ps1` (tek geçişli Word COM).
        Field ve TOC güncellenir, yazı tipleri gömülür (PDF/A-1). En doğru çıktı.
-    2. Word yoksa / macOS / Linux: LibreOffice `soffice --headless --convert-to pdf`.
+    2. Word yoksa / başarısızsa / macOS / Linux: LibreOffice `soffice --headless --convert-to pdf`.
        `soffice` veya `libreoffice` PATH'te aranır.
     3. İkisi de yoksa: çıkış kodu 2 ve kurulum ipucu basılır.
 
@@ -21,6 +21,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+WORD_TIMEOUT = 120
+SOFFICE_TIMEOUT = 120
+
 SETUP_HINT = (
     "PDF dönüşümü için bir motor gerekli:\n"
     "  - Windows: Microsoft Word kurulu olmalı (tools/docx_to_pdf.ps1 onu kullanır), veya\n"
@@ -33,30 +36,6 @@ SETUP_HINT = (
 
 def _powershell() -> str | None:
     return shutil.which("pwsh") or shutil.which("powershell")
-
-
-def _word_available() -> bool:
-    """Windows'ta Word COM nesnesi oluşturulabiliyor mu?"""
-    if os.name != "nt":
-        return False
-    ps = _powershell()
-    if not ps:
-        return False
-    probe = (
-        "try { $w = New-Object -ComObject Word.Application; "
-        "$w.Quit(); 'yes' } catch { 'no' }"
-    )
-    try:
-        out = subprocess.run(
-            [ps, "-NoProfile", "-NonInteractive", "-Command", probe],
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return out.returncode == 0 and "yes" in out.stdout.lower()
 
 
 # PATH'te bulunamazsa denenecek platforma özgü LibreOffice adayları.
@@ -77,23 +56,46 @@ def _soffice() -> str | None:
     return None
 
 
-def convert_with_word(docx: Path, pdf: Path) -> Path:
+def _pdf_page_count(pdf: Path) -> int | None:
+    """Üretilen PDF'ten gerçek sayfa sayısını okur; okunamazsa None döner."""
+    try:
+        import pypdf
+
+        return len(pypdf.PdfReader(str(pdf)).pages)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def convert_with_word(docx: Path, pdf: Path, timeout: int = WORD_TIMEOUT) -> Path:
     ps = _powershell()
     if not ps:
         raise RuntimeError("PowerShell bulunamadı")
     script = Path(__file__).resolve().parent / "docx_to_pdf.ps1"
     cmd = [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), str(docx), "-Pdf", str(pdf)]
-    res = subprocess.run(cmd, check=False, capture_output=True, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f"Word dönüşümü başarısız: {res.stderr.strip() or res.stdout.strip()}")
-    sys.stdout.write(res.stdout)
+    try:
+        res = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"Word dönüşümü zaman aşımına uğradı ({timeout} sn)") from exc
+    if res.returncode != 0 or not pdf.exists():
+        detail = res.stderr.strip() or res.stdout.strip() or "Word çıktı üretmedi"
+        raise RuntimeError(f"Word dönüşümü başarısız: {detail}")
+    pages = _pdf_page_count(pdf)
+    if pages is not None:
+        print(f"PDF: {pdf} (sayfa sayısı: {pages}, PDF'ten okundu)")
+    elif res.stdout.strip():
+        sys.stdout.write(res.stdout)
+    else:
+        print(f"PDF: {pdf}")
     return pdf
 
 
-def convert_with_soffice(docx: Path, pdf: Path, soffice: str) -> Path:
+def convert_with_soffice(docx: Path, pdf: Path, soffice: str, timeout: int = SOFFICE_TIMEOUT) -> Path:
     # LibreOffice çıktı adını seçtirmez; hedef klasöre <stem>.pdf üretir, sonra yeniden adlandırılır.
     cmd = [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(pdf.parent), str(docx)]
-    res = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    try:
+        res = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"LibreOffice dönüşümü zaman aşımına uğradı ({timeout} sn)") from exc
     produced = pdf.parent / (docx.stem + ".pdf")
     # soffice bazen 0 döndürüp dosya üretmez (sessiz başarısızlık); bunu da hata say.
     if res.returncode != 0 or not produced.exists():
@@ -114,11 +116,17 @@ def convert(docx: Path, pdf: Path | None = None) -> Path:
         raise FileNotFoundError(f"DOCX yok: {docx}")
     pdf = (pdf or docx.with_suffix(".pdf")).resolve()
     pdf.parent.mkdir(parents=True, exist_ok=True)
-    if _word_available():
-        return convert_with_word(docx, pdf)
+    word_error: RuntimeError | None = None
+    if os.name == "nt" and _powershell():
+        try:
+            return convert_with_word(docx, pdf, timeout=WORD_TIMEOUT)
+        except RuntimeError as exc:
+            word_error = exc
     soffice = _soffice()
     if soffice:
         return convert_with_soffice(docx, pdf, soffice)
+    if word_error is not None:
+        raise RuntimeError(f"{word_error}\n{SETUP_HINT}") from word_error
     raise RuntimeError(SETUP_HINT)
 
 

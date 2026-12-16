@@ -98,6 +98,21 @@ def _parse(value: str):
         return value
 
 
+def _validate_field_type(dotted: str, value: object, *, allow_csv: bool = False) -> object:
+    """LIST_FIELDS ve DICT_FIELDS için tip denetimi uygular; uyuşmazsa ConfigError."""
+    if dotted in LIST_FIELDS and not isinstance(value, list):
+        if allow_csv and dotted in CSV_LIST_FIELDS and isinstance(value, str):
+            return [p.strip() for p in value.split(",") if p.strip()]
+        raise ConfigError(
+            f"'{dotted}' bir liste olmalı, {type(value).__name__} verilmiş. {QUOTE_HINT}"
+        )
+    if dotted in DICT_FIELDS and not isinstance(value, dict):
+        raise ConfigError(
+            f"'{dotted}' bir sözlük olmalı, {type(value).__name__} verilmiş. {QUOTE_HINT}"
+        )
+    return value
+
+
 def _resolve_value(dotted: str, raw: str) -> object:
     """Alanın tipine göre --set değerini çözer; liste/sözlük alanında hatalıysa ConfigError.
 
@@ -116,15 +131,7 @@ def _resolve_value(dotted: str, raw: str) -> object:
             raise ConfigError(
                 f"'{dotted}' için {expected} bekleniyor ama değer JSON değil: {e}. {QUOTE_HINT}"
             ) from e
-        want_list = dotted in LIST_FIELDS
-        if want_list and not isinstance(parsed, list):
-            # CSV kolaylığı: düz metin JSON olarak string'e çözülmüşse virgülle böl.
-            if dotted in CSV_LIST_FIELDS and isinstance(parsed, str):
-                return [p.strip() for p in parsed.split(",") if p.strip()]
-            raise ConfigError(f"'{dotted}' bir liste olmalı, {type(parsed).__name__} verilmiş. {QUOTE_HINT}")
-        if not want_list and not isinstance(parsed, dict):
-            raise ConfigError(f"'{dotted}' bir sözlük olmalı, {type(parsed).__name__} verilmiş. {QUOTE_HINT}")
-        return parsed
+        return _validate_field_type(dotted, parsed, allow_csv=True)
     return _parse(raw)
 
 
@@ -210,7 +217,7 @@ def _split_pair(pair: str) -> tuple[str, str]:
 def _value_for(dotted: str, raw: str, from_file: bool) -> object:
     """Bir --set/--set-json çiftinin nihai değerini çözer."""
     if from_file:
-        return _read_json_file(raw)
+        return _validate_field_type(dotted, _read_json_file(raw), allow_csv=False)
     return _resolve_value(dotted, raw)
 
 

@@ -82,12 +82,6 @@ def _copy_writing_rules(tmp_kit):
     src = REPO_ROOT / "rules" / "writing-lint.json"
     dst = tmp_kit.paths["rules_dir"] / "writing-lint.json"
     shutil.copy(src, dst)
-    # check_writing modülü WRITING_RULES_FILE'ı import anında bağlar; monkeypatch
-    # PATHS'i yerinde güncellediği için modülü yeniden yükleyip yolu tazeleriz.
-    import importlib
-
-    import check_writing
-    importlib.reload(check_writing)
     return dst
 
 
@@ -344,3 +338,41 @@ def test_json_cli_output(tmp_path):
     data = _json.loads(proc.stdout)
     assert "warnings" in data and isinstance(data["warnings"], list)
     assert any(w["id"] == "belirsiz-katki" for w in data["warnings"])
+
+
+def test_writing_rules_resolved_dynamically_without_reload(tmp_kit, tmp_path, monkeypatch):
+    """BUG-08: WRITING_RULES_FILE çağrı anında çözülür; importlib.reload gerekmez."""
+    import check_writing as cw
+    import pytest
+
+    custom_dir = tmp_path / "custom_rules"
+    custom_dir.mkdir()
+    shutil.copy(REPO_ROOT / "rules" / "2209a-2026.json", custom_dir / "2209a-2026.json")
+    custom_rules = {
+        "patterns": [
+            {
+                "id": "ozel-dinamik-kural",
+                "pattern": r"yasakli_ifade_test",
+                "sections": [],
+                "message": "Dinamik kural tetiklendi.",
+                "suggestion": "Kaldırın.",
+            }
+        ],
+        "long_sentence_words": {"max_words": 40},
+    }
+    (custom_dir / "writing-lint.json").write_text(
+        json.dumps(custom_rules, ensure_ascii=False), encoding="utf-8"
+    )
+    monkeypatch.setitem(config.PATHS, "rules_dir", custom_dir)
+    config.rules.cache_clear()
+
+    assert cw.writing_rules_file() == custom_dir / "writing-lint.json"
+    assert cw.WRITING_RULES_FILE == custom_dir / "writing-lint.json"
+
+    md = _write(tmp_kit, "## Özet\n\nMetinde yasakli_ifade_test geçiyor.\n")
+    rep = cw.check(md)
+    assert "ozel-dinamik-kural" in _ids(rep), rep["warnings"]
+
+    (custom_dir / "writing-lint.json").unlink()
+    with pytest.raises(config.ConfigError):
+        cw.check(md)

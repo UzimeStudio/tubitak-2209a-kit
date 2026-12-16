@@ -48,9 +48,74 @@ def _sections(md: str) -> dict[str, str]:
 
 
 def _section_key(title: str) -> str:
-    """'1.1 Konunun Önemi' → '1.1'; 'Özet' → 'özet'. Karşılaştırma için normalize."""
-    m = re.match(r"^(\d+(?:\.\d+)?\.?)", title.strip())
-    return m.group(1) if m else title.strip().lower()
+    """'1.1. Konunun Önemi' → '1.1'; '2. Yöntem' → '2'; 'Özet' → 'özet'. Karşılaştırma için normalize."""
+    m = re.match(r"^(\d+(?:\.\d+)*\.?)", title.strip())
+    return m.group(1).rstrip(".") if m else title.strip().lower()
+
+
+ROLE_LABELS = {
+    "ozet": "Özet",
+    "onem_literatur": "1.1/1.2/2. ↔ 1.1 (Önem ve Literatür)",
+    "amac": "3. ↔ 1.2 (Amaç ve Hedefler)",
+    "yontem": "4. ↔ 2. (Yöntem)",
+    "takvim": "5.1 ↔ 3.1 (Çalışma Takvimi)",
+    "risk": "5.3 ↔ 3.2 (Risk Yönetimi)",
+    "olanaklar": "5.4 ↔ 3.3 (Araştırma Olanakları)",
+    "yaygin_etki": "7. ↔ 4. (Yaygın Etki)",
+}
+
+
+def _proposal_role(key: str, title: str = "") -> str | None:
+    """proposal.md bölüm anahtarını anlamsal karşılaştırma rolüne eşler."""
+    if key == "özet":
+        return "ozet"
+    if key in ("1", "2") or key.startswith(("1.", "2.")):
+        return "onem_literatur"
+    if key == "3":
+        return "amac"
+    if key == "3.1" and "takvim" in title.lower():
+        return "takvim"
+    if key == "4" or key.startswith("4."):
+        return "yontem"
+    if key == "5.1":
+        return "takvim"
+    if key == "5.3":
+        return "risk"
+    if key == "5.4":
+        return "olanaklar"
+    if key == "7" or key.startswith("7."):
+        return "yaygin_etki"
+    return None
+
+
+def _tybs_role(key: str, title: str = "") -> str | None:
+    """tybs-application.md bölüm anahtarını anlamsal karşılaştırma rolüne eşler."""
+    if key == "özet":
+        return "ozet"
+    if key == "1.1" or key.startswith("1.1."):
+        return "onem_literatur"
+    if key == "1.2" or key.startswith("1.2."):
+        return "amac"
+    if key == "2" or key.startswith("2."):
+        return "yontem"
+    if key == "3.1":
+        return "takvim"
+    if key == "3.2":
+        return "risk"
+    if key == "3.3":
+        return "olanaklar"
+    if key == "4" or key.startswith("4."):
+        return "yaygin_etki"
+    return None
+
+
+def _group_by_role(secs: dict[str, str], mapper) -> dict[str, str]:
+    grouped: dict[str, list[str]] = {}
+    for title, body in secs.items():
+        role = mapper(_section_key(title), title)
+        if role:
+            grouped.setdefault(role, []).append(body)
+    return {role: "\n".join(parts) for role, parts in grouped.items()}
 
 
 def _numbers(text: str) -> set[str]:
@@ -100,7 +165,7 @@ def _max_month(md: str) -> int | None:
     secs = _sections(md)
     # TYBS'de takvim '3.1', proposal'da '5.1. Çalışma takvimi'. Numara anahtarına
     # bağlı kalmadan başlık adıyla da bul; böylece iki şablon da çalışır.
-    cal = next((v for k, v in secs.items() if _section_key(k) in ("3.1", "3.1.")), None)
+    cal = next((v for k, v in secs.items() if _section_key(k) == "3.1"), None)
     if cal is None:
         cal = next((v for k, v in secs.items() if "çalışma takvimi" in k.lower()), None)
     if cal is None:
@@ -181,16 +246,18 @@ def check() -> dict:
             if text and kw and kw not in text:
                 warnings.append(f"Anahtar kelime '{kw}' {name} metninde geçmiyor")
 
-    # 6) iki md arası aynı bölümdeki sayısal farklar
+    # 6) iki md arası anlamsal olarak eşleşen bölümlerdeki sayısal farklar
     if proposal and tybs:
-        pm = {_section_key(k): v for k, v in _sections(proposal).items()}
-        tm = {_section_key(k): v for k, v in _sections(tybs).items()}
-        for key in sorted(set(pm) & set(tm)):
-            pf, tf = _numbers(pm[key]), _numbers(tm[key])
+        pm = _group_by_role(_sections(proposal), _proposal_role)
+        tm = _group_by_role(_sections(tybs), _tybs_role)
+        for role, label in ROLE_LABELS.items():
+            if role not in pm or role not in tm:
+                continue
+            pf, tf = _numbers(pm[role]), _numbers(tm[role])
             only_p, only_t = pf - tf, tf - pf
             if only_p or only_t:
                 warnings.append(
-                    f"Bölüm {key}: sayısal değerler farklı "
+                    f"Bölüm {label}: sayısal değerler farklı "
                     f"(yalnız proposal: {sorted(only_p) or '-'}; yalnız TYBS: {sorted(only_t) or '-'})"
                 )
 

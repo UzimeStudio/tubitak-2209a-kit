@@ -1,9 +1,9 @@
 """sources/references.json → library.bib ve biçimli kaynakça satırları.
 
 Kullanım:
-    uv run python tools/bibkit.py bib             # sources/library.bib üretir
-    uv run python tools/bibkit.py list [id ...]   # rapor kaynakça satırları (TÜBİTAK biçimi)
-    uv run python tools/bibkit.py lint            # zorunlu alan, DOI ve durum kontrolü
+    uv run python tools/bibkit.py bib                              # sources/library.bib üretir
+    uv run python tools/bibkit.py list [--style tubitak|apa] [id ...]  # rapor kaynakça satırları
+    uv run python tools/bibkit.py lint                             # zorunlu alan, DOI ve durum kontrolü
 
 references.json tek doğruluk kaynağıdır; library.bib ondan türetilir, elle düzenlenmez.
 Yollar `config.PATHS`'ten çağrı anında okunur; böylece testler geçici klasöre yönlendirebilir.
@@ -40,12 +40,15 @@ def load() -> list[dict]:
     return data
 
 
-def _authors_apa(authors: list[str]) -> str:
-    if len(authors) == 1:
-        return authors[0]
-    if len(authors) <= 20:
-        return ", ".join(authors[:-1]) + " ve " + authors[-1]
-    return ", ".join(authors[:19]) + ", ... " + authors[-1]
+def _authors_apa(authors: list[str], fallback: str = "") -> str:
+    clean = [str(a).strip() for a in authors if a is not None and str(a).strip()]
+    if not clean:
+        return fallback.strip()
+    if len(clean) == 1:
+        return clean[0]
+    if len(clean) <= 20:
+        return ", ".join(clean[:-1]) + " ve " + clean[-1]
+    return ", ".join(clean[:19]) + ", ... " + clean[-1]
 
 
 def _authors_of(r: dict) -> list[str]:
@@ -158,38 +161,79 @@ def format_entry(r: dict) -> str:
 
 def format_entry_apa(r: dict) -> str:
     """Türkçe APA 7 benzeri satır (dergi başvuruları için saklanır)."""
-    if r["type"] == "legal":
-        author = r["authors"][0]
-        if author == r["title"]:
-            return f"{author}. ({r.get('date_text', r['year'])}). {r['venue']}. {r.get('url', '')}".rstrip()
-        return (
-            f"{author}. ({r.get('date_text', r['year'])}). {r['title']}. "
-            f"{r['venue']}. {r.get('url', '')}"
-        ).rstrip()
-    title = r["title"] if r["title"][-1] in ".?!…" or r["title"].endswith(("”", '"')) else r["title"] + "."
-    parts = [f"{_authors_apa(r['authors'])} ({r['year']}). {title}"]
-    venue = r.get("venue") or ""
-    if r["type"] == "article":
-        vol = r.get("volume") or ""
-        iss = f"({r['issue']})" if r.get("issue") else ""
-        volume_part = f", {vol}{iss}" if vol else (f", Sayı {r['issue']}" if r.get("issue") else "")
-        pages = f", {r['pages'].replace('-', '–')}" if r.get("pages") else ""
-        parts.append(f"{venue}{volume_part}{pages}.")
-    elif r["type"] == "thesis":
-        parts[-1] = parts[-1].rstrip(".")
-        parts.append(f"[{venue}]. YÖK Ulusal Tez Merkezi.")
-        return " ".join(parts)
-    elif r["type"] == "inproceedings":
-        pages = f" (ss. {r['pages'].replace('-', '–')})" if r.get("pages") else ""
-        parts.append(f"{venue}{pages}.")
-    elif r["type"] in ("book", "web"):
-        parts.append(f"{venue}." if venue else "")
+    rtype = r.get("type") or ""
+    author_list = [str(a).strip() for a in _authors_of(r) if a is not None and str(a).strip()]
+    fallback = (r.get("cite_as") or "").strip()
+    first_author = author_list[0] if author_list else fallback
+    raw_title = (r.get("title") or "").strip()
+    year = str(r.get("year") if r.get("year") is not None else "").strip()
+    venue = (r.get("venue") or "").strip()
+
+    if rtype == "legal":
+        date = str(r.get("date_text") or year).strip()
+        legal_parts: list[str] = []
+        if first_author:
+            legal_parts.append(first_author.rstrip(".") + ".")
+        if date:
+            legal_parts.append(f"({date}).")
+        if raw_title and raw_title != first_author:
+            legal_parts.append(raw_title.rstrip(".") + ".")
+        if venue:
+            legal_parts.append(venue.rstrip(".") + ".")
+        if r.get("url"):
+            legal_parts.append(str(r["url"]).strip())
+        return " ".join(legal_parts)
+
+    if raw_title:
+        title = raw_title if raw_title[-1] in ".?!…" or raw_title.endswith(("”", '"')) else raw_title + "."
     else:
-        parts.append(f"{venue}.")
+        title = ""
+
+    authors_str = _authors_apa(author_list, fallback=fallback)
+    head_bits: list[str] = []
+    if authors_str and year:
+        head_bits.append(f"{authors_str} ({year}).")
+    elif authors_str:
+        head_bits.append(authors_str if authors_str.endswith(".") else f"{authors_str}.")
+    elif year:
+        head_bits.append(f"({year}).")
+    if title:
+        head_bits.append(title)
+    parts = [" ".join(head_bits)] if head_bits else []
+
+    raw_pages = str(r.get("pages") or "").strip()
+    pages_norm = raw_pages.replace("-", "–") if raw_pages else ""
+
+    if rtype == "article":
+        vol = str(r.get("volume") or "").strip()
+        iss_raw = str(r.get("issue") or "").strip()
+        iss = f"({iss_raw})" if iss_raw else ""
+        volume_part = f", {vol}{iss}" if vol else (f", Sayı {iss_raw}" if iss_raw else "")
+        pages = f", {pages_norm}" if pages_norm else ""
+        detail = f"{venue}{volume_part}{pages}".lstrip(", ").strip()
+        if detail:
+            parts.append(f"{detail.rstrip('.')}.")
+    elif rtype == "thesis":
+        if parts:
+            parts[-1] = parts[-1].rstrip(".")
+        parts.append(f"[{venue}]. YÖK Ulusal Tez Merkezi." if venue else "YÖK Ulusal Tez Merkezi.")
+        return " ".join(p for p in parts if p)
+    elif rtype == "inproceedings":
+        pages = f" (ss. {pages_norm})" if pages_norm else ""
+        detail = f"{venue}{pages}".strip()
+        if detail:
+            parts.append(f"{detail.rstrip('.')}.")
+    elif rtype in ("book", "web"):
+        if venue:
+            parts.append(f"{venue.rstrip('.')}.")
+    else:
+        if venue:
+            parts.append(f"{venue.rstrip('.')}.")
+
     if r.get("doi"):
         parts.append(f"https://doi.org/{r['doi']}")
     elif r.get("url"):
-        parts.append(r["url"])
+        parts.append(str(r["url"]).strip())
     return " ".join(p for p in parts if p)
 
 
@@ -255,6 +299,31 @@ def lint(refs: list[dict]) -> list[str]:
     return problems
 
 
+def _parse_list_args(args: list[str]) -> tuple[str, set[str]]:
+    """`list` alt komutu için `--style tubitak|apa` ve kimlik filtresini ayrıştırır."""
+    style = "tubitak"
+    wanted: set[str] = set()
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--style":
+            if i + 1 >= len(args):
+                raise ValueError("--style bir değer gerektirir (tubitak veya apa)")
+            style = args[i + 1].strip().lower()
+            i += 2
+        elif arg.startswith("--style="):
+            style = arg.split("=", 1)[1].strip().lower()
+            i += 1
+        elif arg.startswith("-"):
+            raise ValueError(f"Bilinmeyen seçenek: {arg}")
+        else:
+            wanted.add(arg)
+            i += 1
+    if style not in ("tubitak", "apa"):
+        raise ValueError(f"Geçersiz biçim: '{style}' (beklenen: tubitak veya apa)")
+    return style, wanted
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     if config.help_requested(__doc__):
@@ -271,13 +340,18 @@ def main() -> int:
         )
         print(f"{len(refs)} kayıt -> {bib}")
     elif cmd == "list":
+        try:
+            style, wanted = _parse_list_args(sys.argv[2:])
+        except ValueError as e:
+            print(f"HATA: {e}", file=sys.stderr)
+            return 2
         if not refs:
             print("Kaynak kaydı yok. Önce sources/references.json dosyasına kayıt ekleyin.")
             return 0
-        wanted = set(sys.argv[2:])
+        formatter = format_entry_apa if style == "apa" else format_entry
         for r in sorted(refs, key=sort_key):
             if not wanted or r["id"] in wanted:
-                print(format_entry(r))
+                print(formatter(r))
     elif cmd == "lint":
         if not refs:
             print("Kaynak kaydı yok (sources/references.json boş veya yok); denetlenecek bir şey yok.")

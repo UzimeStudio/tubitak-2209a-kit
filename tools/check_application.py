@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -131,11 +132,14 @@ def tybs_checks(md: str, secs: dict[str, str], r: dict) -> list[str]:
     problems: list[str] = []
     tybs_sections = tuple(r.get("tybs_sections", []))
     body = "\n".join(v for k, v in secs.items() if k.startswith(tybs_sections))
+    # rules brand_ban: "Başlık ve öneride" marka yasaktır; Başlık bölümü de taranır.
+    title_sec = find(secs, "Başlık")
+    brand_body = f"{title_sec[1]}\n{body}" if title_sec else body
 
     for b in _brands(r):
         # \b sembolle biten markayı (C++, C#) kaçırıyordu; lookaround sözcük
         # karakteri komşuluğunu dışlar ama marka sonundaki sembole bakmaz.
-        if re.search(rf"(?<!\w){re.escape(b)}(?!\w)", body):
+        if re.search(rf"(?<!\w){re.escape(b)}(?!\w)", brand_body):
             problems.append(f"Marka/ürün adı (marka yasağı): {b}")
     for pat in _internal_id_patterns():
         for m in re.finditer(pat, body):
@@ -215,6 +219,85 @@ def tybs_checks(md: str, secs: dict[str, str], r: dict) -> list[str]:
     return problems
 
 
+def _fold(s: str) -> str:
+    """Türkçe karakterleri ve aksanları normalize eder (eşleştirme için)."""
+    s = unicodedata.normalize("NFKD", s.strip().replace("ı", "i").replace("İ", "I"))
+    return "".join(c for c in s if not unicodedata.combining(c)).lower()
+
+
+def _norm_words(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", _fold(s)).strip()
+
+
+def _norm_doi(doi: str) -> str:
+    d = doi.strip().lower()
+    d = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", d)
+    d = re.sub(r"^doi:\s*", "", d)
+    return d.rstrip(".")
+
+
+def _entry_author_year(entry: str) -> tuple[set[str], str]:
+    """Kaynakça satırından (yazar anahtarı adayları, yıl) çıkarır (TÜBİTAK ve APA)."""
+    m = re.search(
+        r"\(((?:1[89]|20)\d{2}[a-z]?|t\.y\.)|(?:^|[\s.])((?:1[89]|20)\d{2}[a-z]?|t\.y)\.(?:\s|$)",
+        entry,
+    )
+    year = ""
+    if m:
+        raw_y = m.group(1) or m.group(2)
+        year = "t.y." if raw_y in ("t.y", "t.y.") else raw_y[:4]
+    head = entry[: m.start()] if m else entry
+    first = re.split(r"[,.(]", head)[0].strip()
+    folded_first = _fold(first)
+    tokens = folded_first.split()
+    keys: set[str] = set()
+    if folded_first:
+        keys.add(folded_first)
+    if tokens:
+        keys.add(tokens[0])
+    return keys, year
+
+
+def _record_author_keys(rec: dict, bibkit, aliases: dict[str, str]) -> tuple[set[str], str]:
+    keys: set[str] = set()
+    year = str(rec.get("year", "")).strip()
+    if hasattr(bibkit, "cite_key"):
+        ck_name, ck_year = bibkit.cite_key(rec)
+        if ck_year:
+            year = str(ck_year).strip()
+        if ck_name:
+            f = _fold(str(ck_name))
+            keys.add(f)
+            if f.split():
+                keys.add(f.split()[0])
+    authors = rec.get("authors")
+    if isinstance(authors, list) and authors:
+        first_author = str(authors[0]).split(",")[0].strip()
+        if first_author:
+            f = _fold(first_author)
+            keys.add(f)
+            if f.split():
+                keys.add(f.split()[0])
+    cite_as = rec.get("cite_as")
+    if cite_as:
+        f = _fold(str(cite_as))
+        keys.add(f)
+        if f.split():
+            keys.add(f.split()[0])
+    if aliases:
+        folded_aliases = {_fold(k): _fold(v.split()[0]) for k, v in aliases.items() if v}
+        extra: set[str] = set()
+        for k in keys:
+            if k in folded_aliases:
+                extra.add(folded_aliases[k])
+            for ak, av in folded_aliases.items():
+                if av == k:
+                    extra.add(ak)
+        keys |= extra
+    year = "t.y." if year in ("t.y", "t.y.") else year[:4]
+    return keys, year
+
+
 def _doi_check(entries: list[str], r: dict) -> list[str]:
     """DOI kuralını bibkit modülünden okur. Modül veya kayıt yoksa atla + uyar."""
     if not get(r, "references.doi_required", False):
@@ -229,14 +312,53 @@ def _doi_check(entries: list[str], r: dict) -> list[str]:
         return [f"UYARI: bibkit.load() başarısız ({e}); DOI kontrolü atlandı"]
     if not records:
         return ["UYARI: kaynakça kaydı boş; DOI kontrolü atlandı"]
+
+    aliases = _institution_aliases()
+    parsed_entries = [(e, *_entry_author_year(e), _norm_words(e)) for e in entries]
+    known_dois = {_norm_doi(str(rec["doi"])) for rec in records if rec.get("doi")}
     problems = []
     for rec in records:
-        if not rec.get("doi"):
+        raw_doi = rec.get("doi")
+        if not raw_doi:
             continue
-        line = bibkit.format_entry(rec)
-        head = line.split(f"({rec['year']}")[0]
-        matched = any(e.startswith(head) and f"({rec['year']}" in e for e in entries)
-        if matched and not any(rec["doi"].lower() in e.lower() for e in entries):
+        doi = _norm_doi(str(raw_doi))
+        if not doi:
+            continue
+        rec_keys, rec_year = _record_author_keys(rec, bibkit, aliases)
+        title_core = _norm_words(str(rec.get("title") or ""))
+        use_title = len(title_core) >= 12 or (len(title_core.split()) >= 2 and len(title_core) >= 8)
+
+        both_matches = [
+            e
+            for e, e_keys, e_year, folded_e in parsed_entries
+            if use_title
+            and title_core in folded_e
+            and rec_year
+            and e_year == rec_year
+            and (rec_keys & e_keys)
+        ]
+        if both_matches:
+            matched_entries = both_matches
+        else:
+            title_matches = [
+                e
+                for e, e_keys, e_year, folded_e in parsed_entries
+                if use_title
+                and title_core in folded_e
+                and (not e_year or e_year == rec_year or bool(rec_keys & e_keys))
+            ]
+            if title_matches:
+                matched_entries = title_matches
+            else:
+                ay_matches = [
+                    e
+                    for e, e_keys, e_year, _ in parsed_entries
+                    if rec_year and e_year == rec_year and (rec_keys & e_keys)
+                ]
+                other_dois = known_dois - {doi}
+                matched_entries = [e for e in ay_matches if not any(od in e.lower() for od in other_dois)]
+
+        if matched_entries and not any(doi in e.lower() for e in matched_entries):
             problems.append(f"DOI'li kaynakta DOI yok: {rec['id']} ({rec['doi']})")
     return problems
 

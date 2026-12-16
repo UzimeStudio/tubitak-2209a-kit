@@ -24,12 +24,12 @@ Araştırma sorularına uygun aday kaynakları sistematik ve tekrarlanabilir bi�
    | --- | --- | --- |
    | DergiPark | web arayüzü | Türkçe hakemli literatür; API yok, elle arama + log. Bot doğrulaması çıkarsa site-kısıtlı web araması yedektir, arayüzün yerine geçmez |
    | YÖK Ulusal Tez Merkezi | web arayüzü | Türkçe tez; bitişik ifade araması, uzun listeler kısmen okunur |
-   | OpenAlex API | anahtarsız (tools/verify_source.py aynı endpoint'i kullanır) | geniş kapsam |
+   | OpenAlex | web arayüzü (`openalex.org`) veya API (`OPENALEX_API_KEY` isteğe bağlı; anahtarsız günlük limit kısıtlı, `tools/verify_source.py` aynı servisi kullanır) | geniş kapsam |
    | Crossref API | anahtarsız | DOI'li yayınlar |
    | Semantic Scholar API | anahtarsız, düşük rate limit (429) | API key isteğe bağlı, kullanıcı onayıyla |
    | Google Scholar | web arayüzü | otomatik kazıma yapılmaz; elle tamamlayıcı, atıf zinciri izlemek için |
    | Alan yayıncıları (konferans/dergi) | yayıncı sayfası | DOI'siz veya veri tabanında eksik yayınlar |
-4. OpenAlex hızlı arama: `curl -s "https://api.openalex.org/works?search=<query>&filter=from_publication_date:<yıl>-01-01&per-page=25"`; sonuç sayısı ve tarih log'a yazılır.
+4. **Uluslararası arama ve doğrulama** (çapraz platform; bash'e özgü kabuk kısayolları yerine): aday keşfi için OpenAlex (`openalex.org`) ve Crossref web arayüzlerini veya standart Python (`urllib.request`) sorgularını kullanın (OpenAlex API'de anahtarsız günlük limit kısıtlıdır; gerekirse `OPENALEX_API_KEY` ortam değişkeni URL sorgu dizesine değil HTTP `Authorization: Bearer` başlığına konur). Bulunan adayların künye doğrulaması her zaman `uv run python tools/verify_source.py --doi <doi>` veya `uv run python tools/verify_source.py --title "<başlık>" --year <yıl> --author <soyad>` ile yapılır; sonuç sayısı ve tarih `sources/search-log.md`'ye yazılır.
 5. **İleri/geri citation chain** (en küçük set için en güçlü yol): çekirdek bir kaynaktan, atıf verdiği öncüller (geri) ve ona atıf verenler (ileri) izlenir. Bu, körlemesine anahtar kelime taramasından daha hızlı doyuma ulaştırır.
 6. **Log** (`sources/search-log.md`): her satırda tarih, veri tabanı, query dizesi, filtre, sonuç sayısı, taranan sayı, dahil/dışlama gerekçesi.
 7. **Doyum / durma ölçütü** ("en küçük set"): yeni aramalar yalnız zaten elde olan kaynakları döndürmeye başladığında ve her alt tema (öncül yöntem, karşıt/sınır bulgu, Türkçe bağlam) en az bir doğrulanabilir kaynakla temsil edildiğinde durulur. Durma gerekçesi log'a yazılır.

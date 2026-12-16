@@ -112,6 +112,7 @@ def _add_dummy_figure(w: SectionWriter) -> None:
     """Küçük, kurgusal bir PNG üretir (matplotlib) ve şekil olarak ekler.
 
     Yalnız SEQ/caption altyapısını sınamak için; içerik kurgusaldır.
+    Geçici PNG dosyası ekleme sonrası (hata durumunda bile) silinir.
     """
     import os
     import tempfile
@@ -122,16 +123,22 @@ def _add_dummy_figure(w: SectionWriter) -> None:
     import matplotlib.pyplot as plt
 
     fig, ax = plt.subplots(figsize=(4, 2.4), dpi=100)
-    df = _summary_table()
-    ax.bar(df["Grup"], df["Oran"], color="#1F3A5F")
-    ax.set_ylabel("Oran")
-    ax.set_title("ÖRNEK (kurgusal)")
-    fig.tight_layout()
-    fd, name = tempfile.mkstemp(prefix="kit_sample_figure_", suffix=".png")
-    os.close(fd)
-    fig.savefig(name)
-    plt.close(fig)
-    w.figure(Path(name), "ÖRNEK (kurgusal) şekil", width_cm=9.0)
+    tmp_path: Path | None = None
+    try:
+        df = _summary_table()
+        ax.bar(df["Grup"], df["Oran"], color="#1F3A5F")
+        ax.set_ylabel("Oran")
+        ax.set_title("ÖRNEK (kurgusal)")
+        fig.tight_layout()
+        fd, name = tempfile.mkstemp(prefix="kit_sample_figure_", suffix=".png")
+        os.close(fd)
+        tmp_path = Path(name)
+        fig.savefig(tmp_path)
+        w.figure(tmp_path, "ÖRNEK (kurgusal) şekil", width_cm=9.0)
+    finally:
+        plt.close(fig)
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 def main() -> int:

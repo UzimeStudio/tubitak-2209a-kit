@@ -26,7 +26,7 @@ Sonuçlar, karşılaştırmalar veya özet değerler bir Word tablosuna döküle
    sys.path.insert(0, str(ROOT / "tools"))
    from docxkit import SectionWriter
 
-   # SectionWriter.SECTIONS anahtarları: intro | work | result | outputs | expenses
+   # docxkit.SECTIONS anahtarları: intro | work | result | outputs | expenses
    w = SectionWriter.at_section(doc, "work")
    w.table(df, "Başlık metni", col_widths_cm=[3.2, 1.8, 2.4, 2.6, 3.0])
    ```

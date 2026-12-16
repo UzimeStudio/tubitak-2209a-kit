@@ -33,7 +33,7 @@ from docx.shared import Cm, Pt, RGBColor
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_application import read_md
-from check_report import citations, fold
+from check_report import citations, fold, institution_aliases
 from docxkit import FONT, SectionWriter, _set_outline, ensure_styles
 
 INLINE = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*)")
@@ -193,11 +193,18 @@ def references_for(text: str) -> list[str]:
         import bibkit
     except ImportError:
         return []
-    cited = citations(text)
+    aliases = institution_aliases()
+    alias_targets = set(aliases.values())
+    cited = citations(text, aliases)
     out = []
     for r in bibkit.load():
         name, year = bibkit.cite_key(r)
-        if (fold(name), str(year)) in cited:
+        folded = fold(name)
+        keys = {folded, aliases.get(folded, folded)}
+        first_word = folded.split()[0] if folded else ""
+        if first_word and first_word in alias_targets:
+            keys.add(first_word)
+        if any((k, str(year)) in cited for k in keys):
             out.append(r)
     sort_key = getattr(bibkit, "sort_key", lambda r: (r["authors"][0].casefold(), str(r["year"])))
     out.sort(key=sort_key)
@@ -332,9 +339,8 @@ def _widths(df: pd.DataFrame, total: float = 16.0) -> list[float]:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8")
     if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
-        print((__doc__ or '').strip())
+        print((__doc__ or "").strip())
         raise SystemExit(0)
     if len(sys.argv) != 3:
         print("Kullanım: uv run python tools/md2docx.py <md> <docx>", file=sys.stderr)

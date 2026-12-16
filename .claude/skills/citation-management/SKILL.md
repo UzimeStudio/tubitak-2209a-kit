@@ -1,6 +1,6 @@
 ---
 name: citation-management
-description: sources/references.json kaynak listesini yönetir; library.bib ile APA 7 benzeri Türkçe kaynakça satırlarını üretir, DOI ve künye alanlarını denetler. Kaynakça oluşturma, atıf biçimi, BibTeX veya TYBS kaynakça alanı için kullan. Kaynağın gerçekliği source-verification'ın işidir.
+description: sources/references.json kaynak listesini yönetir; library.bib ile TÜBİTAK "Bibliyografik Verilerin Düzenlenmesi" biçiminde kaynakça satırlarını üretir (dergi başvuruları için `--style apa` / `format_entry_apa` ile isteğe bağlı Türkçe APA 7 benzeri çıktı da sunar), DOI ve künye alanlarını denetler. Kaynakça oluşturma, atıf biçimi, BibTeX veya TYBS kaynakça alanı için kullan. Kaynağın gerçekliği source-verification'ın işidir.
 ---
 
 # citation-management
@@ -20,10 +20,11 @@ Tek doğruluk kaynağından (references.json) tutarlı kaynakça üretmek.
    ```bash
    uv run python tools/bibkit.py lint
    uv run python tools/bibkit.py bib
-   uv run python tools/bibkit.py list <id1> <id2>   # rapor satırları
+   uv run python tools/bibkit.py list <id1> <id2>              # rapor satırları (varsayılan: TÜBİTAK biçimi)
+   uv run python tools/bibkit.py list --style apa <id1> <id2>  # isteğe bağlı Türkçe APA 7 benzeri biçim
    ```
    (API: `load()`, `cite_key(r)`, `sort_key(r)`, `format_entry(r)`, `format_entry_apa(r)`, `lint(refs)`, `USABLE`, `STATUSES`.)
-3. Biçim: Türkçe APA 7 benzeri; "ve", "vd.", "ss."; DOI `https://doi.org/...` biçiminde. 2209-A sonuç raporu şablonu kaynakça biçimini belirtmez; başvuru için TÜBİTAK "Bibliyografik Verilerin Düzenlenmesi" sayfası esastır (TYBS'de kaynaklar tek tek girilir). Kaynakça karakter sınırı ve DOI zorunluluğu rules dosyasından (`references`) okunur (2026: max_chars 32000, doi_required, all_cited).
+3. Biçim: `bibkit.py list` (varsayılan `--style tubitak`) ve `format_entry(r)` TÜBİTAK "Bibliyografik Verilerin Düzenlenmesi" biçimini üretir (`Soyad, A., Soyad, B. Yıl. “Başlık”, Dergi, Cilt (Sayı), Sayfa. https://doi.org/...`; başvuru ve TYBS için bu biçim esastır, TYBS'de kaynaklar tek tek girilir). Dergi başvuruları için Türkçe APA 7 benzeri satır gerekirse `bibkit.py list --style apa` veya `format_entry_apa(r)` kullanılır ("ve", "vd.", "ss."). DOI her iki biçimde `https://doi.org/...` olarak verilir. 2209-A sonuç raporu şablonu kaynakça biçimini belirtmez. Kaynakça karakter sınırı ve DOI zorunluluğu rules dosyasından (`references`) okunur (2026: max_chars 32000, doi_required, all_cited).
 4. Metin içi atıf: (Soyad, Yıl); iki yazar "ve"; üç+ yazar "vd.". Aynı yazar-yıl çakışırsa 2020a/2020b.
 5. Preprint venue'sunde "ön baskı" yazmalı; lint bunu arar.
 

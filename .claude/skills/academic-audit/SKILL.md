@@ -34,7 +34,7 @@ Belgeyi bağımsız bir reviewer gözüyle okuyup teslime engel sorunları bulma
    uv run python tools/check_report.py <docx>           # sonuç raporu; DOCX varsa (bayraksız = tam belge)
    uv run python tools/pdf_check.py <pdf>               # PDF üretildiyse
    ```
-   `check_writing.py` başka bir araç/skill tarafından sağlanır; belirsiz veya kanıtsız ifadeleri ve ölçülemeyen başarı ölçütlerini uyarır. `--json` makine-okunur çıktı, `--strict` uyarıları da hata sayar. Araç henüz yoksa adım "check_writing.py yok — atlandı" diye kaydedilir.
+   `tools/check_writing.py` desenlerini `rules/writing-lint.json`'dan okur; belirsiz veya kanıtsız ifadeleri ve ölçülemeyen başarı ölçütlerini uyarır (`<md>` verilmezse `project.json`'daki TYBS/öneri belgesini kullanır). `--json` makine-okunur çıktı verir, `--strict` uyarıları da çıkış kodu 1 ile hata sayar.
    `check_report.py` bir **öneri taslağı** DOCX'ine uygulanıyorsa, taslaklarda tablo–atıf gürültüsünü uyarıya düşüren `--draft` bayrağıyla çağrılır (`check_report.py <docx> --draft`); sonuç raporu gibi tam/son belgelerde bayrak kullanılmaz.
 2. İddia–kanıt taraması: her olgusal cümle bir sınıfa konur; kanıtı olmayan cümle bulgudur:
    | Sınıf | Kanıt |
@@ -53,6 +53,6 @@ Belgeyi bağımsız bir reviewer gözüyle okuyup teslime engel sorunları bulma
 
 ## Kalite kontrol
 - [ ] Ön inceleme (rules `pre_screening`) ilk kapı olarak uygulandı; açık varsa engelleyici işaretlendi.
-- [ ] Tüm otomatik denetimler (`check_writing.py` dâhil; yoksa "atlandı") bu belge sürümünde çalıştı.
+- [ ] Tüm otomatik denetimler (`tools/check_writing.py` dâhil) bu belge sürümünde çalıştı.
 - [ ] Her bulgu konum (bölüm/sayfa) içeriyor.
 - [ ] Denetlenmeyen kısım "denetlenmedi" olarak yazıldı.

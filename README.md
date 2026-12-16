@@ -9,7 +9,7 @@ TÜBİTAK 2209-A Üniversite Öğrencileri Araştırma Projeleri başvurusu içi
 ## Ne sağlar
 
 - **25 skill**: ajan hangi işte ne yapacağını ve çıtanın nerede olduğunu buradan okur. Claude Code `.claude/skills/`, Codex `.agents/skills/` klasörünü kendiliğinden bulur. İkincisi birincinin kopyasıdır (`tools/sync_skills.py`).
-- **14 çalıştırılabilir araç + ortak kütüphaneler** (`tools/`): komut satırından çalışan araçlar (kaynak doğrulama, kaynakça, biçim denetimi, yazım denetimi, belgeler arası tutarsızlık, var olan taslağı içe alma, DOCX/PDF üretimi, skill eşitleme) ve bunların paylaştığı kütüphaneler (`config`, `bibkit`, `docxkit`, `stats`, `figstyle`).
+- **17 komut satırı aracı, 3 ortak kütüphane ve 1 Windows PowerShell yardımcısı** (`tools/`, toplam 21 dosya): proje kurulumu, durum özeti, kaynak doğrulama, kaynakça, çağrı izleme, biçim/yazım/tutarlılık/rapor denetimi, var olan taslağı içe alma, DOCX/PDF üretimi (`docx_to_pdf.ps1` Windows Word COM yardımcısıyla) ve skill eşitleme; ortak kütüphane modülleri (`docxkit`, `stats`, `figstyle`; ayrıca hem CLI hem modül olarak kullanılan `config`, `bibkit`).
 - **Hazır promptlar** (`prompts/`): sırayla kopyala-yapıştır.
 - **Çağrı kuralları ayrı dosyada** (`rules/2209a-2026.json`): kelime sınırı, bütçe üst sınırı, tarihler. Her değer resmî belgeye bağlı. Yeni yılda yalnız bu dosya yenilenir.
 - **Şablonlar** (`templates/`): öneri raporu, TYBS'ye yapıştırılacak metin, izin/onam belgeleri.

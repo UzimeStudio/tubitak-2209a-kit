@@ -128,3 +128,95 @@ def test_load_gercek_dosyadan(tmp_kit):
     path = tmp_kit.write_references([_article(id="a"), _article(id="b")])
     assert json.loads(path.read_text(encoding="utf-8"))
     assert len(bibkit.load()) == 2
+
+
+# --- BUG-12: format_entry_apa sınır durumları ve CLI --style apa ---
+
+
+def test_format_entry_apa_standart_turler():
+    art = bibkit.format_entry_apa(_article(authors=["Yılmaz, A.", "Kaya, B."]))
+    assert art.startswith("Yılmaz, A. ve Kaya, B. (2020). Örnek bir çalışma başlığı.")
+    assert "Örnek Dergi, 12(3), 45–60." in art
+    assert art.endswith("https://doi.org/10.1234/ornek.2020")
+
+    thesis = bibkit.format_entry_apa(
+        {
+            "id": "t1",
+            "type": "thesis",
+            "authors": ["Demir, E."],
+            "year": 2022,
+            "title": "Bir tez başlığı",
+            "venue": "Yüksek lisans tezi, Örnek Üniversitesi",
+            "status": "VERIFIED",
+        }
+    )
+    assert "Demir, E. (2022). Bir tez başlığı [Yüksek lisans tezi, Örnek Üniversitesi]. YÖK Ulusal Tez Merkezi." == thesis
+
+    legal = bibkit.format_entry_apa(
+        {
+            "id": "l1",
+            "type": "legal",
+            "authors": ["6698 sayılı Kanun"],
+            "year": 2016,
+            "date_text": "2016, 7 Nisan",
+            "title": "6698 sayılı Kanun",
+            "venue": "Resmî Gazete",
+            "url": "https://mevzuat.gov.tr/6698",
+            "status": "VERIFIED",
+        }
+    )
+    assert legal == "6698 sayılı Kanun. (2016, 7 Nisan). Resmî Gazete. https://mevzuat.gov.tr/6698"
+
+
+def test_format_entry_apa_guards_empty_and_unusual_inputs():
+    # Boş yazar listesi ve boş başlık IndexError fırlatmamalı.
+    assert bibkit.format_entry_apa({"type": "article", "authors": [], "year": 2020, "title": ""}) == "(2020)."
+    assert bibkit.format_entry_apa({"type": "article", "authors": ["", "   "], "year": 2020, "title": "Başlık"}) == "(2020). Başlık."
+    assert bibkit.format_entry_apa({"type": "legal", "authors": [], "year": 2020, "title": "", "venue": ""}) == "(2020)."
+    assert bibkit.format_entry_apa({"type": "thesis", "authors": [], "year": "", "title": "", "venue": ""}) == "YÖK Ulusal Tez Merkezi."
+
+    # cite_as yedeği ve tek kelimelik yazar adı güvenli olmalı.
+    with_cite_as = bibkit.format_entry_apa(
+        {"type": "web", "authors": [], "cite_as": "TÜİK", "year": 2024, "title": "Bülten", "venue": "TÜİK"}
+    )
+    assert with_cite_as == "TÜİK (2024). Bülten. TÜİK."
+
+    single_token = bibkit.format_entry_apa(
+        {"type": "book", "authors": ["Aristoteles"], "year": 2020, "title": "Metafizik", "venue": "Örnek Yay."}
+    )
+    assert single_token == "Aristoteles (2020). Metafizik. Örnek Yay."
+
+    # 21+ yazar APA kısaltması
+    many = [f"Yazar{i}, A." for i in range(22)]
+    out_many = bibkit.format_entry_apa(_article(authors=many))
+    assert ", ... Yazar21, A. (2020)." in out_many
+
+
+def test_cli_list_default_tubitak_and_style_apa(tmp_kit, monkeypatch, capsys):
+    tmp_kit.write_references([_article(id="a1"), _article(id="b2", authors=["Ada, C."], year=2018)])
+
+    # Varsayılan: TÜBİTAK biçimi kırılmadan korunur.
+    monkeypatch.setattr("sys.argv", ["bibkit.py", "list"])
+    assert bibkit.main() == 0
+    out_default = capsys.readouterr().out
+    assert "“Örnek bir çalışma başlığı”" in out_default
+    assert "Yılmaz, A. 2020." in out_default
+
+    # --style apa: APA 7 biçimi CLI üzerinden erişilebilir.
+    monkeypatch.setattr("sys.argv", ["bibkit.py", "list", "--style", "apa"])
+    assert bibkit.main() == 0
+    out_apa = capsys.readouterr().out
+    assert "Yılmaz, A. (2020). Örnek bir çalışma başlığı." in out_apa
+    assert "Ada, C. (2018)." in out_apa
+
+    # --style=apa + kimlik filtresi.
+    monkeypatch.setattr("sys.argv", ["bibkit.py", "list", "--style=apa", "a1"])
+    assert bibkit.main() == 0
+    out_filtered = capsys.readouterr().out
+    assert "Yılmaz, A. (2020)." in out_filtered
+    assert "Ada, C." not in out_filtered
+
+    # Geçersiz --style değeri çıkış kodu 2 verir.
+    monkeypatch.setattr("sys.argv", ["bibkit.py", "list", "--style", "bilinmeyen"])
+    assert bibkit.main() == 2
+    assert "Geçersiz biçim" in capsys.readouterr().err

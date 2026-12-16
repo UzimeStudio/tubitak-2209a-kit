@@ -1,6 +1,6 @@
 ---
 name: docx-engineering
-description: TÜBİTAK 2209-A resmî sonuç raporu şablonunu (project/official-report-template.docx) bozmadan doldurur, Word veya LibreOffice ile PDF üretir ve sayfa sayfa denetler. Sonuç raporu, "sonuç raporu DOCX", "şablonu doldur", "rapordan PDF üret" veya şablona dayalı herhangi bir Word çıktısı istendiğinde kullan. Genel DOCX okuma/düzenleme için `docx` skill'i (kuruluysa; kitin parçası değildir) kullanılabilir; bu skill şablona özgü kuralları ekler.
+description: TÜBİTAK 2209-A resmî sonuç raporu şablonunu (project/official-report-template.docx) bozmadan doldurur, Word veya LibreOffice ile PDF üretir ve sayfa sayfa denetler. Sonuç raporu, "sonuç raporu DOCX", "şablonu doldur", "rapordan PDF üret" veya şablona dayalı herhangi bir Word çıktısı istendiğinde kullan. Şablonsuz öneri/taslak Word çıktıları için tools/md2docx.py akışını da kapsar.
 ---
 
 # docx-engineering
@@ -34,7 +34,7 @@ Yol: `config.PATHS["report_template"]` (official-report-template.docx). Yapı re
    # fill_general_info anahtarları docxkit.GENERAL_INFO_ROWS ile aynıdır:
    fill_general_info(doc, {"subject": ..., "lead": ..., "advisor": ..., "dates": ...})
    fill_date(doc, "01.06.2026")
-   # SectionWriter.SECTIONS anahtarları: intro | work | result | outputs | expenses
+   # docxkit.SECTIONS anahtarları: intro | work | result | outputs | expenses
    w = SectionWriter.at_section(doc, "intro")
    w.heading("Alt başlık")
    w.text("Gövde **koyu** *italik*")

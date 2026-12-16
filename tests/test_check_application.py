@@ -191,3 +191,143 @@ def test_doi_check_without_matching_records(tmp_kit):
     path = _write_tybs(tmp_kit, GOOD_TYBS)
     rep = ca.check(path, tybs=True)
     assert all("DOI'li kaynakta" not in p for p in rep["problems"])
+
+
+def test_brand_detected_in_title_section(tmp_kit):
+    """BUG-05: Başlık bölümündeki yasaklı marka yakalanmalı (Kaynakça hariç)."""
+    import check_application as ca
+
+    _set_project(tmp_kit)
+    _set_brands(tmp_kit, ["MarkaX"])
+    bad = GOOD_TYBS.replace("ÖRNEK Proje Başlığı", "MarkaX Tabanlı ÖRNEK Proje Başlığı")
+    path = _write_tybs(tmp_kit, bad)
+    rep = ca.check(path, tybs=True)
+    assert any("MarkaX" in p and "marka yasağı" in p for p in rep["problems"]), rep["problems"]
+
+    # Marka yalnız Kaynakça künyesinde geçiyorsa (yayın yeri vb.) yasak tetiklenmez.
+    in_refs_only = GOOD_TYBS.replace("Dergi, 1 (1)", "MarkaX Dergisi, 1 (1)")
+    path_ok = _write_tybs(tmp_kit, in_refs_only)
+    rep_ok = ca.check(path_ok, tybs=True)
+    assert not any("MarkaX" in p for p in rep_ok["problems"]), rep_ok["problems"]
+
+
+def test_doi_check_tubitak_format_positive_and_negative(tmp_kit):
+    """BUG-01: TÜBİTAK biçimli kaynakçada DOI varken geçer, silinince hata verir."""
+    import check_application as ca
+
+    _set_project(tmp_kit)
+    tmp_kit.write_references(
+        [
+            {
+                "id": "soyad2020",
+                "type": "article",
+                "authors": ["Soyad, A."],
+                "year": 2020,
+                "title": "Kurgusal başlık",
+                "venue": "Dergi",
+                "volume": "1",
+                "issue": "1",
+                "pages": "1-10",
+                "doi": "10.1234/tubitak.2020",
+                "status": "VERIFIED",
+            }
+        ]
+    )
+
+    with_doi = GOOD_TYBS.replace(
+        "1. Soyad, A. 2020. “Kurgusal başlık”, Dergi, 1 (1), 1-10.",
+        "1. Soyad, A. 2020. “Kurgusal başlık”, Dergi, 1 (1), 1-10. https://doi.org/10.1234/tubitak.2020",
+    )
+    rep_ok = ca.check(_write_tybs(tmp_kit, with_doi), tybs=True)
+    assert rep_ok["problems"] == [], rep_ok["problems"]
+
+    rep_bad = ca.check(_write_tybs(tmp_kit, GOOD_TYBS), tybs=True)
+    assert any(
+        "DOI'li kaynakta DOI yok" in p and "soyad2020" in p and "10.1234/tubitak.2020" in p
+        for p in rep_bad["problems"]
+    ), rep_bad["problems"]
+
+
+def test_doi_check_apa_format_positive_and_negative(tmp_kit):
+    """BUG-01: APA biçimli kaynakçada DOI varken geçer, silinince hata verir."""
+    import check_application as ca
+
+    _set_project(tmp_kit)
+    tmp_kit.write_references(
+        [
+            {
+                "id": "soyad2020",
+                "type": "article",
+                "authors": ["Soyad, A."],
+                "year": 2020,
+                "title": "Kurgusal başlık",
+                "venue": "Dergi",
+                "volume": "1",
+                "issue": "1",
+                "pages": "1-10",
+                "doi": "10.1234/apa.2020",
+                "status": "VERIFIED",
+            }
+        ]
+    )
+
+    apa_with_doi = GOOD_TYBS.replace(
+        "1. Soyad, A. 2020. “Kurgusal başlık”, Dergi, 1 (1), 1-10.",
+        "1. Soyad, A. (2020). Kurgusal başlık. Dergi, 1(1), 1-10. https://doi.org/10.1234/apa.2020",
+    )
+    rep_ok = ca.check(_write_tybs(tmp_kit, apa_with_doi), tybs=True)
+    assert rep_ok["problems"] == [], rep_ok["problems"]
+
+    apa_no_doi = GOOD_TYBS.replace(
+        "1. Soyad, A. 2020. “Kurgusal başlık”, Dergi, 1 (1), 1-10.",
+        "1. Soyad, A. (2020). Kurgusal başlık. Dergi, 1(1), 1-10.",
+    )
+    rep_bad = ca.check(_write_tybs(tmp_kit, apa_no_doi), tybs=True)
+    assert any(
+        "DOI'li kaynakta DOI yok" in p and "soyad2020" in p and "10.1234/apa.2020" in p
+        for p in rep_bad["problems"]
+    ), rep_bad["problems"]
+
+
+def test_doi_check_turkish_surname_and_same_author_year_disambiguation(tmp_kit):
+    """BUG-01: Türkçe soyad, https://doi.org/ öneki ve aynı yazar-yıl ayrımı."""
+    import check_application as ca
+
+    _set_project(tmp_kit)
+    tmp_kit.write_references(
+        [
+            {
+                "id": "sahin2021a",
+                "type": "article",
+                "authors": ["Şahin, Ö."],
+                "year": 2021,
+                "title": "İklim değişikliği etkileri",
+                "venue": "Dergi",
+                "doi": "https://doi.org/10.5555/SAHIN.A",
+                "status": "VERIFIED",
+            },
+            {
+                "id": "sahin2021b",
+                "type": "article",
+                "authors": ["Şahin, Ö."],
+                "year": 2021,
+                "title": "Toprak nemi ölçümü",
+                "venue": "Dergi",
+                "doi": "10.5555/sahin.b",
+                "status": "VERIFIED",
+            },
+        ]
+    )
+    md = GOOD_TYBS.replace("Soyad (2020)", "Şahin (2021)").replace(
+        "1. Soyad, A. 2020. “Kurgusal başlık”, Dergi, 1 (1), 1-10.",
+        "1. Şahin, Ö. 2021. “İklim değişikliği etkileri”, Dergi. https://doi.org/10.5555/sahin.a",
+    )
+    # Yalnız sahin2021a kaynakçada ve DOI'si var; sahin2021b yanlış pozitif üretmemeli.
+    rep_ok = ca.check(_write_tybs(tmp_kit, md), tybs=True)
+    assert rep_ok["problems"] == [], rep_ok["problems"]
+
+    md_missing = md.replace(" https://doi.org/10.5555/sahin.a", "")
+    rep_bad = ca.check(_write_tybs(tmp_kit, md_missing), tybs=True)
+    assert any("sahin2021a" in p and "DOI'li kaynakta DOI yok" in p for p in rep_bad["problems"]), rep_bad[
+        "problems"
+    ]

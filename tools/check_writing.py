@@ -28,17 +28,27 @@ import config
 from check_application import find, plain, read_md, sections
 from config import ConfigError, get, rules
 
-WRITING_RULES_FILE = config.PATHS["rules_dir"] / "writing-lint.json"
+
+def writing_rules_file() -> Path:
+    """rules/writing-lint.json yolunu çağrı anında config.PATHS'ten çözer."""
+    return config.PATHS["rules_dir"] / "writing-lint.json"
+
+
+def __getattr__(name: str) -> object:
+    if name == "WRITING_RULES_FILE":
+        return writing_rules_file()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _load_writing_rules() -> dict:
     """rules/writing-lint.json içeriği. Yoksa/bozuksa ConfigError."""
-    if not WRITING_RULES_FILE.exists():
-        raise ConfigError(f"Dosya yok: {WRITING_RULES_FILE}")
+    path = writing_rules_file()
+    if not path.exists():
+        raise ConfigError(f"Dosya yok: {path}")
     try:
-        return json.loads(WRITING_RULES_FILE.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        raise ConfigError(f"JSON bozuk: {WRITING_RULES_FILE} (satır {e.lineno}): {e.msg}") from e
+        raise ConfigError(f"JSON bozuk: {path} (satır {e.lineno}): {e.msg}") from e
 
 
 # --- Kod bloğu ve HTML yorumlarını atma -------------------------------------
