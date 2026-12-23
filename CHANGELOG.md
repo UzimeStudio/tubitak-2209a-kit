@@ -16,7 +16,7 @@ Bu dosyada `tubitak-2209a-kit` projesindeki önemli değişiklikler en yeniden e
 
 ## [0.1.1] - 2026-12-16
 
-Phase 0 LTS kararlılık ve doğrulama sürümü (`v0.1-tubitak-2026` dalı ile eşlenik).
+Phase 0 LTS kararlılık ve doğrulama sürümü (`v0.1.1` etiketi).
 
 ### Fixed
 

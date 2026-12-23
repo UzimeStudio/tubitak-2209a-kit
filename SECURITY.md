@@ -6,7 +6,7 @@
 
 | Sürüm | Destek | Notlar |
 |---|---|---|
-| `0.1.x` (`main`, `v0.1-tubitak-2026`) | Evet | Güncel 2026 LTS sürümü |
+| `0.1.x` (`main`) | Evet | Güncel 2026 LTS sürümü |
 
 ## Güvenlik Açığı Bildirimi
 
